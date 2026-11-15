@@ -1438,3 +1438,14 @@ test("the skill tells the agent to report handoff progress and to name the chose
 	const source = readFileSync(SKILL_PATH, "utf8");
 	for (const part of ['action "handoff"', '"in_progress"', '"implemented"', "previewUrl", "chosen artboard"]) assert.ok(source.includes(part), `SKILL.md mentions ${part}`);
 });
+
+// P3: without design/ (and with codemode) the design tools are not declared;
+// the skill names the codemode route once, before its first tool call.
+test("skills/design/SKILL.md names the codemode route for undeclared design tools once", () => {
+	const source = readFileSync(SKILL_PATH, "utf8");
+	const route = "When `gentle_design` or `gentle_design_comments` is not declared, call it from `codemode` as `tools.gentle_design({...})` with the same arguments.";
+	assert.equal(source.split(route).length - 1, 1, "the route sentence appears exactly once");
+	// Tomidev's skill words the list gate as "Call the `gentle_design` tool with `action: \"list\"`".
+	const gate = source.indexOf("Call the `gentle_design` tool with `action: \"list\"`");
+	assert.ok(gate > 0 && source.indexOf(route) < gate, "it precedes the list gate");
+});

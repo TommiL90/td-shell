@@ -15,7 +15,7 @@ Only the canvas route uses the delivery rules below. Direct application work use
 
 The project's relevant design and UX skills take precedence; builtin guidance fills gaps, not a mandatory pairing. Respect explicit project prohibitions and runtime safety. Reuse compatible artifacts and the project's existing feature tracking, never competing tracking. The integrated canvas supports self-contained HTML with `design/<slug>/design.json`, not arbitrary project formats or roots: explain any incompatibility instead of claiming unsupported formats work. Do not use the canvas delivery steps to implement production code.
 
-The `/td:design` commands are optional shortcuts: every action also works from a plain request, through this skill and the `gentle_design` tool (`list`, `open`, `stop`, `implement`, `handoff`).
+The `/td:design` commands are optional shortcuts: every action also works from a plain request, through this skill and the `gentle_design` tool (`list`, `open`, `stop`, `implement`, `handoff`). When `gentle_design` or `gentle_design_comments` is not declared, call it from `codemode` as `tools.gentle_design({...})` with the same arguments.
 
 ## Hard Rules
 
@@ -74,7 +74,7 @@ Only after canvas selection, inspect relevant project skills and compatible exis
 7. Set `width`/`height` to the artboard's intended viewport in CSS pixels; keep the manifest in sync with the files on every change. Fields: `title`, `brief`, optional `feature`, and `artboards[]` with `file`, `title`, `tradeoff`, `width`, `height`.
 8. Feature / legacy ODD link: reuse the project's current tracking in its existing format, naming the artboards and chosen artboard there when appropriate; never create a second feature or log. The manifest supports `.agents/designs/features/<feature>/` and legacy `odd/tasks/<feature>.md` (whose `## Log` can record the handoff); set `feature` only for such an existing compatible locator. For other project formats, keep tracking there without inventing a manifest link. For untracked work, omit `feature` and leave the design standalone; never create a feature document just to link it.
 9. UX self-check, for every artboard you finish: apply the project's UX checks first; use `gentle-ui-design` composition-and-feedback (hierarchy, density, feedback) and adaptive-interfaces (narrow screens, input access, states) guidance only for gaps, and fix every gap before you report.
-10. After writing or changing artboards, call the `gentle_design` tool with `action: "open"` and the slug, unless the user said not to. When a canvas tab is already open it refreshes that tab instead of opening a new one, so call it after every change. Report the URL it returns.
+10. After writing or changing artboards, call the `gentle_design` tool with `action: "open"` and the slug, unless the user said not to. It refreshes an open canvas tab instead of opening another, so call it after every change. Report the URL it returns.
 
 ## Design system sync
 
@@ -86,10 +86,10 @@ Only after canvas selection, inspect relevant project skills and compatible exis
 
 ## Canvas comments
 
-Comments from the canvas are stored in `design/<slug>/comments.json`; the session also receives them as messages that name each comment id.
+Canvas comments live in `design/<slug>/comments.json` and also arrive as messages naming each id.
 
 1. Read the open comments with the `gentle_design_comments` tool (`action: "list"`, optional `slug` and `file`). Without the tool, read `design/<slug>/comments.json` and use the entries whose `status` is `"open"`.
-2. Apply each comment by editing only the artboard in its `file`; use `selector` and `excerpt` to find the element. When a comment has a `screenshot`, look at it first: it arrives attached to the comment message, or open `design/<slug>/<screenshot>` with the read tool. It shows what the user saw, often a transient animation or transition state that the static artboard does not show.
+2. Apply each comment by editing only the artboard in its `file`; use `selector` and `excerpt` to find the element. When a comment has a `screenshot`, look at it first: it arrives attached to the comment message, or open `design/<slug>/<screenshot>` with the read tool. It shows what the user saw, often a transient state the static artboard lacks.
 3. Mark each applied comment resolved with the tool (`action: "resolve"`, `slug`, `ids`). Without the tool, set its `status` to `"resolved"` and `resolvedAt` to the current ISO time, keeping every other entry and field as is. Leave comments you did not apply open, and say why.
 
 The file format, for agents that only have file access:
