@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { gentlePiConfigHome } from "../lib/agent-home.ts";
 import { TOMIDEV_SHELL_CONFIG_HOME_ENV, setBundledInstallForTesting } from "../lib/gentle-shell-bundled.ts";
-import { buildPiInvocation, migrateStandaloneConfig, standaloneConfigHome, type ResolvedHome } from "../lib/gentle-shell-launcher.ts";
+import { SETUP_COMPANION_SOURCES, buildPiInvocation, migrateStandaloneConfig, standaloneConfigHome, type ResolvedHome } from "../lib/gentle-shell-launcher.ts";
 import { createActiveProfileReader } from "../extensions/gentle-shell.ts";
 import { readBannerConfig } from "../extensions/startup-banner.ts";
 import { assertNotRealHome } from "./support/isolated-home.ts";
@@ -276,7 +276,8 @@ test("standalone native setup gives Pi the config marker and leaves both persona
 	const result = w.run(["setup"]);
 	assert.equal(result.status, 0, result.stderr);
 	const calls = result.stdout.trim().split("\n").map((line) => JSON.parse(line));
-	assert.equal(calls.length, 3);
+	// One Pi install per launcher-owned companion; each one must see the marker.
+	assert.equal(calls.length, SETUP_COMPANION_SOURCES.length);
 	for (const seen of calls) assert.deepEqual(seen, { marker: w.shellConfig, explicit: null });
 	assert.equal(readFileSync(join(w.home, ".pi", "gentle-ai", "persona.json"), "utf8"), "{\"mode\":\"neutral\"}");
 	assert.equal(readFileSync(join(w.shellConfig, "persona.json"), "utf8"), "{\"mode\":\"neutral\"}", "the one-time migrated copy stays unchanged");
