@@ -26,7 +26,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { constants as osConstants, homedir, tmpdir } from "node:os";
-import { delimiter, dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -1543,7 +1543,7 @@ async function main() {
 	const args = parseLauncherArgs(process.argv.slice(2));
 	if (args.error !== undefined) fail(`${args.error}\nRun 'tomidev --help' for usage.`, 2);
 	if (args.help) {
-		process.stdout.write("Pi updates: update reinstalls the verified supplier of the Pi this launcher runs (a global Pi, or the\nShell package whose adjacent peer it is, at the same Shell version) and reads the resulting Pi version back.\nA linked source Shell updates its local Pi with its project manager and one matching lockfile;\npnpm may be newer than the declared minimum; npm must match its pin. No manager is downloaded;\nGit roots only, no lifecycle scripts or range changes. Root-only pnpm configuration is preserved;\nmulti-project/ancestor workspaces and conflicting lockfiles refuse before installation. Unknown ownership refuses; update --extensions-only stays Pi-only.\nPrefix-bundled Pi updates with tomidev upgrade.\n");
+		process.stdout.write("Pi updates: update reinstalls the verified supplier of the Pi this launcher runs (a global Pi, or the\nShell package whose adjacent peer it is, at the same Shell version) and reads the resulting Pi version back.\nA linked source Shell updates its local Pi with its project manager and one matching lockfile;\npnpm may be newer than the declared minimum; npm must match its pin. No manager is downloaded;\nGit roots only, no lifecycle scripts or range changes. Root-only pnpm configuration is preserved;\nmulti-project/ancestor workspaces and conflicting lockfiles refuse before installation. Unknown ownership refuses; update --extensions-only stays Pi-only.\nPrefix-bundled Pi updates with tomidev upgrade.\nA deployed worktree (a linked Git worktree on a detached HEAD) instead fast-forwards to local main and runs\npnpm install --frozen-lockfile when the dependency files changed; dirty or diverged worktrees refuse.\n");
 		process.stdout.write(`${helpText()}\nBundled Engram memory: Shell shares the global Engram server on 127.0.0.1:7437, like other agents' hooks.\nA running server is reused only with verified /compatibility evidence; when nothing listens, Shell starts the\nbundled core's engram serve (default ~/.engram) and waits for that evidence. Otherwise ENGRAM_BIN is Shell's\nguard and memory stays off for that launch. Matching versions or updating alone do not prove compatibility.\nBack up existing data before manual changes; do not delete it or bypass the safety check.\nShell rechecks on every launch and remains usable without memory.\nAn explicit ENGRAM_BIN or ENGRAM_URL is kept and bypasses the guard.\n`);
 		process.exit(0);
 	}
@@ -1646,7 +1646,13 @@ async function main() {
 		const plan = managedUpdatePlan(args.passthrough);
 		if (plan.self) {
 			if (args.passthrough.includes("--force")) fail("tomidev update: --force is not supported for managed Pi updates.", 2);
-			updateExitCode = await updateSelectedPi({ runtime, packageRoot, platform: process.platform, currentVersion: versionCheck.version, cwd: tmpdir(), env: process.env, home: homedir(),
+			// A deployed worktree (its adjacent Pi under this package) updates by deploying local main.
+			const { detectWorktreeInstall, updateWorktreeInstall } = await import("../scripts/worktree-update.mjs");
+			const worktree = runtime.kind === "bundled" && runtime.args[0]?.startsWith(join(packageRoot, "node_modules") + sep) ? detectWorktreeInstall(packageRoot) : undefined;
+			if (worktree) {
+				try { updateExitCode = updateWorktreeInstall(worktree, { out: (line) => process.stdout.write(`${line}\n`) }); }
+				catch (error) { fail(error.message, 1); }
+			} else updateExitCode = await updateSelectedPi({ runtime, packageRoot, platform: process.platform, currentVersion: versionCheck.version, cwd: tmpdir(), env: process.env, home: homedir(),
 				adapters: await packageManagerAdapters(), out: (line) => process.stdout.write(`${line}\n`) });
 			if (plan.piArgs === undefined) { process.exitCode = updateExitCode; return; }
 		}
