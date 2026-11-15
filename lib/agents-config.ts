@@ -376,13 +376,6 @@ export interface UnmatchedProfileKey {
 // profile to a user-owned same-short-name agent is the exact silence the
 // prefix exists to prevent; reporting the unmatched key keeps resolution
 // exact-match and makes the misconfiguration visible instead.
-/**
- * Provider review roles (gentle-pi#2271): routed by key for the in-process
- * reviewer, never installed as agent files, so a model_profiles entry for them
- * is always matched.
- */
-export const PROVIDER_REVIEW_ROLES = ["review-refuter", "review-validator"] as const;
-
 export function unmatchedProfileKeys(
 	modelProfiles: Record<string, ModelProfile>,
 	agents: ReadonlyArray<{ name: string }>,
@@ -408,7 +401,7 @@ export function unmatchedProfileKeys(
 }
 
 // Live routing targets without agent definition files; keep local to avoid a runtime import cycle.
-const RESERVED_ROUTING_KEYS = new Set([...PROVIDER_REVIEW_ROLES, "orchestrator"]);
+const RESERVED_ROUTING_KEYS = new Set(["orchestrator"]);
 
 /** Removable keys exclude reserved targets, exact matches, and likely typos in the caller's full agent list. */
 export function staleRoutingKeys(

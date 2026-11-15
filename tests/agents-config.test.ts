@@ -5,7 +5,6 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 import {
 	AGENT_MODE,
-	PROVIDER_REVIEW_ROLES,
 	THINKING_LEVEL,
 	agentDirectories,
 	discoverAgents,
@@ -303,7 +302,7 @@ test("staleRoutingKeys excludes exact matches and near-miss suggestions", () => 
 	}, agents), ["review_risk"]);
 });
 
-test("staleRoutingKeys protects reserved routing targets without discovered definitions", () => {
+test("staleRoutingKeys protects only the orchestrator among keys without a discovered agent", () => {
 	const config = {
 		"review-refuter": { model: "refuter" },
 		"review-validator": { model: "validator" },
@@ -312,22 +311,15 @@ test("staleRoutingKeys protects reserved routing targets without discovered defi
 	};
 	const before = structuredClone(config);
 	for (const agents of [[], [{ name: "unrelated" }]]) {
-		assert.deepEqual(staleRoutingKeys(config, agents), ["abandoned"]);
+		assert.deepEqual(staleRoutingKeys(config, agents), ["abandoned", "review-refuter", "review-validator"]);
 		assert.deepEqual(config, before);
 	}
 });
 
-test("staleRoutingKeys excludes every provider review role without discovered agents", () => {
-	const config = Object.fromEntries(PROVIDER_REVIEW_ROLES.map((role) => [role, { model: "provider/model" }]));
-	const before = structuredClone(config);
-	assert.deepEqual(staleRoutingKeys(config, []), []);
-	assert.deepEqual(config, before);
-});
-
-test("staleRoutingKeys protects provider review roles supplied by the caller", () => {
+test("staleRoutingKeys keeps a review role once its agent is discovered", () => {
 	assert.deepEqual(staleRoutingKeys({
 		"review-refuter": {}, "review-validator": {}, abandoned: {},
-	}, [{ name: "review-refuter" }, { name: "review-validator" }]), ["abandoned"]);
+	}, [{ name: "review-refuter" }]), ["abandoned", "review-validator"]);
 });
 
 test("removeRoutingKeys removes only selected own keys without cloning retained values", () => {

@@ -62,8 +62,7 @@ test("economical explorer retrieves web evidence directly without broader child 
 	assert.doesNotMatch(handoff, /parent obtains online evidence using its existing web tools/);
 });
 
-test("retired Pi adversarial role agents are not packaged", () => {
-	for (const retired of ["review-refuter.md", "review-validator.md"]) {
-		assert.equal(existsSync(join(agents, retired)), false);
-	}
+test("the retired validator agent is not packaged; the refuter is", () => {
+	assert.equal(existsSync(join(agents, "review-validator.md")), false);
+	assert.equal(existsSync(join(agents, "review-refuter.md")), true);
 });

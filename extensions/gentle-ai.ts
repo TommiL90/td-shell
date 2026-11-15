@@ -48,7 +48,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { PROVIDER_REVIEW_ROLES, discoverAgents, loadAgentsConfig, unmatchedProfileKeys } from "../lib/agents-config.ts";
+import { discoverAgents, loadAgentsConfig, unmatchedProfileKeys } from "../lib/agents-config.ts";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -133,12 +133,12 @@ import {
 	type ProfilePinSource,
 	type ProfilePinStatus,
 } from "../lib/agent-profile-pin.ts";
-import { clearSessionProfileBinding, readSessionProfileBinding } from "../lib/session-profile-binding.ts";
+import { clearSessionProfileBinding } from "../lib/session-profile-binding.ts";
 import { createSessionProfileIntegration, hasPendingSessionProfileSelection, readCurrentSessionProfileOutcome, runCurrentSessionProfileSelection, waitCurrentSessionProfileSelection, type SessionProfileLifecycleManager } from "../lib/session-profile-integration.ts";
 import { publishSessionProfileOutcome, readSessionProfileAuthority, requireSessionProfileAuthority } from "../lib/session-profile-authority.ts";
 import { isSessionProfileFamilyEntry, type SessionProfileStartupState } from "../lib/session-profile-persistence.ts";
 import type { SessionProfileAppendOutcome } from "../lib/session-profile-append-controller.ts";
-import { freezeSessionProfileAtOwnStart, profileFollowEnabled, readSessionProfileOwnStartup, resolveSessionProfile, sessionProfileLabel, sessionProfileModelProfiles, sessionProfileRoutingAt, setFrozenDefaultOrchestrator } from "../lib/session-profile-freeze.ts";
+import { freezeSessionProfileAtOwnStart, profileFollowEnabled, readSessionProfileOwnStartup, resolveSessionProfile, sessionProfileLabel, sessionProfileModelProfiles, setFrozenDefaultOrchestrator } from "../lib/session-profile-freeze.ts";
 import {
 	applyOrchestratorSettings,
 	readOrchestratorSettings,
@@ -2035,62 +2035,12 @@ function readEffectiveModelConfig(cwd: string): AgentModelConfig {
 	return pinnedEffectiveModelConfig(cwd) ?? readGlobalEffectiveModelConfig(cwd);
 }
 
-/**
- * Resolve one complete reviewer routing snapshot without per-role fallback,
- * through the same rule launches read (gentle-shell#1064): the Enter binding,
- * else the profile the session froze at startup (a session frozen without one
- * never adopts a later pin), else in follow mode the profile the target
- * resolves now. A reviewer never runs on routing the session no longer uses.
- */
-function readReviewerModelConfig(cwd: string, sessionId: string | undefined, sessionCwd: string = cwd): AgentModelConfig {
-	return readReviewerRouting(cwd, sessionId, sessionCwd).config;
-}
-
-/**
- * The reviewer routing snapshot and the fixed name of where it came from, so a
- * fail-closed refusal can say which routing omitted the lens (gentle-shell#2163).
- */
-function readReviewerRouting(cwd: string, sessionId: string | undefined, sessionCwd: string = cwd): { config: AgentModelConfig; source: string } {
-	const resolution = resolveSessionProfile({ sessionId, cwd: sessionCwd, configHome: gentleAiConfigHome() });
-	// A target in another Git repository keeps its own pin layers, as launches do.
-	const target = readProfilePinStatus(cwd)?.commonDir;
-	const home = readProfilePinStatus(sessionCwd)?.commonDir;
-	// A session outside Git has no repository of its own, so any Git target is foreign.
-	const foreignRepository = target !== undefined && target !== home;
-	// A caller without a session keeps the routing it read before session profiles.
-	// An explicit binding carries its full modelProfiles (orchestrator included) to
-	// the fallback below; sessionProfileRoutingAt role-routes it, and launches must
-	// never see the orchestrator key (gentle-shell#2742, section 8).
-	const routed = resolution.kind === "live" ? pinnedEffectiveModelConfig(cwd)
-		: resolution.kind === "explicit" ? resolution.modelProfiles
-		: sessionProfileRoutingAt(resolution, { cwd, configHome: gentleAiConfigHome(), foreignRepository });
-	// Without a binding, pin or frozen profile the reviewer reads the global
-	// effective routing the models panel shows and launches use (gentle-shell#2163,
-	// #1731); an explicit snapshot stays whole and never borrows from it. It is
-	// read from the session's directory, as the launcher does, never from the
-	// target's: the reviewed candidate never selects its own reviewer.
-	const config = routed === undefined ? readGlobalEffectiveModelConfig(sessionCwd) : cloneModelConfig(routed);
-	const source = routed === undefined ? `global effective routing (saved store ${modelConfigPath(cwd)}, then subagents.json and agent frontmatter)`
-		: resolution.kind === "explicit" ? "session profile binding"
-		: resolution.kind === "inherited" && resolution.profile !== undefined ? "frozen session profile"
-		: resolution.kind === "follow" ? "followed session profile"
-		: "repository profile pin";
-	// Only a profile chosen with Use in this session, or recorded as the session's
-	// startup profile, carries its orchestrator to the provider review roles; an
-	// in-memory freeze, pinned and global routing leave them on Pi's persisted
-	// default (gentle-shell#2716 A1, gentle-shell#2742 section 8).
-	if (resolution.kind !== "explicit") delete config.orchestrator;
-	const recorded = resolution.kind === "inherited" ? readSessionProfileBinding(sessionId)?.modelProfiles.orchestrator : undefined;
-	if (recorded !== undefined) config.orchestrator = { ...recorded };
-	return { config, source };
-}
-
 /** The routing in effect once the pin is set aside: what a global save materializes. */
 function readGlobalEffectiveModelConfig(cwd: string): AgentModelConfig {
 	const effective = cloneModelConfig(readModelConfig(cwd));
 	const profilesByPath = new Map<string, Record<string, unknown>>();
 	for (const agent of listDiscoverableAgents(cwd)) {
-		if (isProviderReviewRole(agent.name) || agent.name in effective) continue;
+		if (agent.name in effective) continue;
 		const entry = readMaterializedRoutingEntry(cwd, agent, profilesByPath);
 		if (entry) effective[agent.name] = entry;
 	}
@@ -2155,7 +2105,7 @@ async function readGlobalEffectiveModelConfigFromAsync(
 	const effective = cloneModelConfig(base);
 	const profilesByPath = new Map<string, Record<string, unknown>>();
 	for (const agent of await listDiscoverableAgentsAsync(cwd)) {
-		if (isProviderReviewRole(agent.name) || agent.name in effective) continue;
+		if (agent.name in effective) continue;
 		const entry = await readMaterializedRoutingEntryAsync(cwd, agent, profilesByPath);
 		if (entry) effective[agent.name] = entry;
 	}
@@ -2175,7 +2125,7 @@ async function withOmittedAgentsClearedAsync(
 ): Promise<AgentModelConfig> {
 	const completed = cloneModelConfig(config);
 	for (const agent of await listDiscoverableAgentsAsync(cwd)) {
-		if (isProviderReviewRole(agent.name) || agent.name in completed) continue;
+		if (agent.name in completed) continue;
 		completed[agent.name] = {};
 	}
 	return completed;
@@ -2507,67 +2457,8 @@ function isValidJsonObjectFileOrMissing(path: string): boolean {
 	}
 }
 
-function isProviderReviewRole(name: string): boolean {
-	return PROVIDER_REVIEW_ROLES.some((role) => role === name);
-}
-
-function reviewHostRelaySelection(
-	lens: string | undefined,
-	config: AgentModelConfig,
-	source?: string,
-): {
-	selection?: string;
-	thinking?: string;
-	tier?: AgentRoutingEntry["tier"];
-	routingKey: string;
-	routingSource?: string;
-	routingEntryMissing?: boolean;
-} {
-	const routingKey = lens === undefined || lens.length === 0 ? "review capture" : lens.startsWith("review-") ? lens : `review-${lens}`;
-	const entry = config[routingKey];
-	let model = typeof entry === "object" && entry !== null && typeof (entry as AgentRoutingEntry).model === "string" && (entry as AgentRoutingEntry).model!.length > 0 ? (entry as AgentRoutingEntry).model : undefined;
-	let thinking = typeof entry === "object" && entry !== null && typeof (entry as AgentRoutingEntry).thinking === "string" ? (entry as AgentRoutingEntry).thinking : undefined;
-	if (model === undefined && isProviderReviewRole(routingKey)) {
-		const orchestrator = readProfileOrchestrator(config);
-		if (orchestrator?.model !== undefined) {
-			model = orchestrator.model;
-			thinking ??= orchestrator.thinking;
-		}
-	}
-	if (model === undefined && isProviderReviewRole(routingKey)) {
-		const persisted = readOrchestratorSettings(orchestratorSettingsPath());
-		if (persisted.status === "valid" && persisted.entry?.model !== undefined) {
-			model = persisted.entry.model;
-			thinking ??= persisted.entry.thinking;
-		}
-	}
-	return {
-		...(model === undefined ? {} : { selection: model }),
-		...(thinking === undefined ? {} : { thinking }),
-		routingKey,
-		...(source === undefined ? {} : { routingSource: source, routingEntryMissing: typeof entry !== "object" || entry === null }),
-	};
-}
-
 function modelAssignmentNames(cwd: string): string[] {
-	return [...new Set([
-		...PROVIDER_REVIEW_ROLES,
-		...listDiscoverableAgents(cwd).map((agent) => agent.name),
-	])];
-}
-
-const PROVIDER_ROUTING_DEFAULT_LABELS = {
-	model: "Pi persisted default model",
-	effort: "Pi persisted default effort",
-} as const;
-
-const NATIVE_START_LENSES = ["review-risk", "review-resilience", "review-readability", "review-reliability"] as const;
-
-type RoutingDefaultField = keyof typeof PROVIDER_ROUTING_DEFAULT_LABELS;
-
-function routingDefaultLabel(name: string, field: RoutingDefaultField): string {
-	if (NATIVE_START_LENSES.some((lens) => lens === name)) return field === "model" ? "not configured" : "off";
-	return isProviderReviewRole(name) ? PROVIDER_ROUTING_DEFAULT_LABELS[field] : "inherit";
+	return [...new Set(listDiscoverableAgents(cwd).map((agent) => agent.name))];
 }
 
 function migrateLegacyProjectModelOverrides(cwd: string): number {
@@ -2588,7 +2479,6 @@ function migrateLegacyProjectModelOverrides(cwd: string): number {
 	if (!agentOverrides) return 0;
 	const agentsByName = new Map(listDiscoverableAgents(cwd).map((agent) => [agent.name, agent]));
 	const migratableEntries = Object.entries(agentOverrides)
-		.filter(([name]) => !isProviderReviewRole(name))
 		.map(([name, value]) => ({ name, entry: normalizeRoutingEntry(value) }))
 		.filter((item): item is { name: string; entry: AgentRoutingEntry } =>
 			item.entry !== undefined && !isClearRoutingEntry(item.entry),
@@ -2636,7 +2526,6 @@ export function applyModelConfig(
 	let skipped = 0;
 	const seenAgents = new Set<string>();
 	for (const agent of listDiscoverableAgents(cwd)) {
-		if (isProviderReviewRole(agent.name)) continue;
 		seenAgents.add(agent.name);
 		const entry = config[agent.name];
 		if (entry === undefined) {
@@ -2668,7 +2557,6 @@ export function applyModelConfig(
 		else skipped += 1;
 	}
 	for (const [name, entry] of Object.entries(config)) {
-		if (isProviderReviewRole(name)) continue;
 		// The orchestrator is routing, not an agent: its model lives in Pi's global
 		// settings.json and must never reach subagents.json.
 		if (isProfileOrchestratorKey(name)) continue;
@@ -2688,7 +2576,6 @@ export async function applyModelConfigAsync(
 	let skipped = 0;
 	const seenAgents = new Set<string>();
 	for (const agent of await listDiscoverableAgentsAsync(cwd)) {
-		if (isProviderReviewRole(agent.name)) continue;
 		seenAgents.add(agent.name);
 		const entry = config[agent.name];
 		if (entry === undefined) {
@@ -2722,7 +2609,6 @@ export async function applyModelConfigAsync(
 		else skipped += 1;
 	}
 	for (const [name, entry] of Object.entries(config)) {
-		if (isProviderReviewRole(name)) continue;
 		if (isProfileOrchestratorKey(name)) continue;
 		if (!seenAgents.has(name) && isClearRoutingEntry(entry)) {
 			if (await updateSubagentModelProfileAsync(cwd, "user", name, entry))
@@ -2758,8 +2644,8 @@ export async function applySavedModelConfig(
 function describeModelConfig(cwd: string, config: AgentModelConfig): string[] {
 	return modelAssignmentNames(cwd).map((name) => {
 		const entry = config[name];
-		const model = entry?.model ?? routingDefaultLabel(name, "model");
-		const thinking = entry?.thinking ?? routingDefaultLabel(name, "effort");
+		const model = entry?.model ?? "inherit";
+		const thinking = entry?.thinking ?? "inherit";
 		return `${sanitizeTerminalText(name)}: model=${sanitizeTerminalText(model)}, effort=${sanitizeTerminalText(thinking)}`;
 	});
 }
@@ -2880,8 +2766,6 @@ const PANEL_TONE_COLOR: Record<PanelTone, ThemeColor> = {
 /** The pseudo row behind the Model ▾ / Effort ▾ header: it sets every agent at once. */
 const ROUTING_ALL_ROW = "__all";
 const ROUTING_CUSTOM_MODEL = "Custom model id…";
-/** The table's short form of a provider review role's inherited model and effort. */
-const ROUTING_PI_DEFAULT = "Pi default";
 /** Body lines around the agent rows: tabs, rail, description, blank, orchestrator, rule, header, blank, footer, hints, two feedback lines. */
 const ROUTING_TABLE_FIXED_ROWS = 12;
 /** Compact button labels for terminals too narrow for the full ones. */
@@ -3198,16 +3082,13 @@ class RoutingTablePanel implements OverlayComponent {
 
 	private modelValue(key: string): string {
 		if (key === PROFILE_ORCHESTRATOR_KEY) return this.draft[key]?.model ?? LEAVE_ORCHESTRATOR_UNTOUCHED;
-		// Provider review roles inherit Pi's persisted default; the table cell says
-		// so in short, the cards spell it out.
-		if (isProviderReviewRole(key)) return this.draft[key]?.model ?? ROUTING_PI_DEFAULT;
-		return this.draft[key]?.model ?? routingDefaultLabel(key, "model");
+		return this.draft[key]?.model ?? "inherit";
 	}
 
 	private effortValue(key: string): string {
 		if (key === PROFILE_ORCHESTRATOR_KEY && !this.draft[key]?.model) return "";
 		const thinking = this.draft[key]?.thinking;
-		if (thinking === undefined) return isProviderReviewRole(key) ? ROUTING_PI_DEFAULT : routingDefaultLabel(key, "effort");
+		if (thinking === undefined) return "inherit";
 		const supported = this.supportedLevels(key);
 		const landed = supported ? clampToSupportedLevel(thinking, supported) : thinking;
 		return landed === thinking ? thinking : `${thinking} → ${landed}`;
@@ -3249,7 +3130,6 @@ class RoutingTablePanel implements OverlayComponent {
 
 	private inheritLabel(key: string): string {
 		if (key === PROFILE_ORCHESTRATOR_KEY) return LEAVE_ORCHESTRATOR_UNTOUCHED;
-		if (key !== ROUTING_ALL_ROW) return routingDefaultLabel(key, "model");
 		return "inherit";
 	}
 
@@ -3962,8 +3842,8 @@ class RoutingTablePanel implements OverlayComponent {
 			// the mode stays readable beside a tier. No mouse region: it is a reference.
 			const modelTone: PanelTone = this.isEdited(key, "model")
 				? "edited"
-				: model === LEAVE_ORCHESTRATOR_UNTOUCHED || model === "inherit" || model === ROUTING_PI_DEFAULT ? "dim" : "text";
-			const effortTone: PanelTone = this.isEdited(key, "thinking") ? "edited" : effort === "inherit" || effort === ROUTING_PI_DEFAULT ? "dim" : "status";
+				: model === LEAVE_ORCHESTRATOR_UNTOUCHED || model === "inherit" ? "dim" : "text";
+			const effortTone: PanelTone = this.isEdited(key, "thinking") ? "edited" : effort === "inherit" ? "dim" : "status";
 			const chain = this.fallbacks ? this.chain(key) : [];
 			const chips = key === PROFILE_ORCHESTRATOR_KEY
 				? ORCHESTRATOR_MODE_CHIP_FORMS.filter((form) => form.mode === this.modeDraft)
@@ -4225,11 +4105,7 @@ class RoutingTablePanel implements OverlayComponent {
 	}
 
 	private effortCard(inner: number): { lines: string[]; width: number; top: number; left: number } {
-		// Provider review roles inherit Pi's persisted default, so their inherit
-		// choice says so (gentle-pi#2271).
-		const inheritLabel = this.target !== ROUTING_ALL_ROW && isProviderReviewRole(this.target)
-			? routingDefaultLabel(this.target, "effort")
-			: "inherit";
+		const inheritLabel = "inherit";
 		const chips = this.effortOptions().map((option, index) => {
 			const label = option === INHERIT_THINKING ? inheritLabel : option;
 			const text = index === this.effortCursor ? `[${label}]` : ` ${label} `;
@@ -4517,9 +4393,7 @@ function routingScreenNotices(
 	} catch {
 		return notices;
 	}
-	// gentle-pi#2271: provider review roles are routed by key and never have an
-	// agent file, so they always count as matched.
-	const known = [...PROVIDER_REVIEW_ROLES.map((name) => ({ name })), ...discovered];
+	const known = discovered;
 	const profileKeys = Object.keys(normalizeModelConfig(file.profiles[shownName]) ?? {}).filter((key) => !isProfileOrchestratorKey(key));
 	const unmatched = unmatchedProfileKeys(Object.fromEntries(profileKeys.map((key) => [key, { model: undefined, thinking: undefined }])), known);
 	const ignored = unmatched.filter((entry) => entry.suggestion === undefined).map((entry) => entry.key);
@@ -4537,7 +4411,7 @@ function routingScreenNotices(
 	// file's keys do not apply there; a pin the session did not freeze does not.
 	if (sessionBoundName === undefined) {
 		const stray = unmatchedProfileKeys(loadAgentsConfig(roots).modelProfiles, discovered)
-			.filter((entry) => entry.suggestion === undefined && !isProviderReviewRole(entry.key) && !profileKeys.includes(entry.key))
+			.filter((entry) => entry.suggestion === undefined && !profileKeys.includes(entry.key))
 			.map((entry) => entry.key);
 		if (stray.length > 0) {
 			notices.push(`subagents.json routes ${stray.map((key) => `"${key}"`).join(", ")}, which no agent matches, so ${stray.length === 1 ? "it is" : "they are"} ignored.`);
@@ -6036,8 +5910,6 @@ export const __testing = {
 	openProfilesPanelLoop,
 	notifySessionProfileProblem,
 	readEffectiveModelConfig,
-	readReviewerModelConfig,
-	reviewHostRelaySelection,
 	readEffectiveModelConfigAsync,
 	followRenamedPin,
 	profilePinScopeNote,

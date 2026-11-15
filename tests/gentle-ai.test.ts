@@ -264,144 +264,24 @@ function typeInto(panel: { handleInput(data: string): void }, text: string): voi
 	for (const character of text) panel.handleInput(character);
 }
 
-test("models screen saves and clears provider review roles into the profile store without local artifacts", async (t) => {
-	const fixture = routingConsumerFixture(t, []);
-	const roles = ["review-refuter", "review-validator"];
-	assert.deepEqual(
-		__testing.listDiscoverableAgents(fixture.root).map((agent) => agent.name),
-		[],
-		"requires zero discovered agents; check package-sibling legacy agent directories",
-	);
-
-	const storePath = join(fixture.configHome, "profiles.json");
-	const assertNoLocalArtifacts = () => {
-		for (const base of [join(fixture.root, ".pi"), fixture.agentHome]) {
-			assert.equal(existsSync(join(base, "subagents.json")), false);
-			for (const dir of ["agents", "subagents"]) {
-				for (const role of roles) {
-					assert.equal(existsSync(join(base, dir, `${role}.md`)), false);
-				}
-			}
-		}
-		assert.equal(existsSync(fixture.globalPath), false, "routing edits stay in the profile store until an explicit apply");
-	};
-
-	let visits = 0;
+test("a discoverable review-refuter is routed like any other agent", async (t) => {
+	const fixture = routingConsumerFixture(t, ["review-refuter", "worker"]);
+	let table = "";
 	fixture.onInput((panel) => {
-		visits += 1;
-		if (visits === 1) {
-			// Rows: orchestrator, set-every-agent header, then the two roles.
-			panel.handleInput("j");
-			panel.handleInput("j");
-			for (const [index, model] of ["alpha", "beta"].entries()) {
-				if (index > 0) panel.handleInput("j");
-				panel.handleInput("\r"); // model card for the role
-				assert.match(renderComponent(panel), /Pi persisted default model/);
-				assert.doesNotMatch(renderComponent(panel), /Inherit active\/default model/);
-				typeInto(panel, model);
-				panel.handleInput("\r");
-				panel.handleInput("e"); // effort strip for the same role
-				assert.match(renderComponent(panel), /Pi persisted default effort/);
-				for (let step = 0; step <= index; step++) panel.handleInput(RIGHT_KEY);
-				panel.handleInput("\r");
-			}
-			panel.handleInput("\x13"); // save the draft into the profile
-			return;
-		}
+		table = renderComponent(panel);
 		panel.handleInput("\x1b");
 	});
 	await fixture.run("td:profiles");
-	assert.equal(visits, 2);
-	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.current, {
-		"review-refuter": { model: "openai/alpha", thinking: "off" },
-		"review-validator": { model: "openai/beta", thinking: "minimal" },
-	});
-	assertNoLocalArtifacts();
-
-	// Clearing entries stays in the store, too.
-	visits = 0;
-	fixture.onInput((panel) => {
-		visits += 1;
-		if (visits === 1) {
-			panel.handleInput("j");
-			panel.handleInput("j");
-			for (const role of roles) {
-				if (role !== "review-refuter") panel.handleInput("j");
-				panel.handleInput("\r"); // model card; the cursor starts on the current value
-				for (let step = 0; step < 10; step++) panel.handleInput("\x1b[A"); // up to the inherit label, first in the list
-				assert.match(renderComponent(panel), /▸ Pi persisted default model/);
-				panel.handleInput("\r");
-				panel.handleInput("e");
-				for (let step = 0; step < 10; step++) panel.handleInput("\x1b[D"); // back to inherit, first in the row
-				panel.handleInput("\r");
-			}
-			panel.handleInput("\x13");
-		} else panel.handleInput("\x1b");
-	});
-	await fixture.run("td:profiles");
-	assert.deepEqual(JSON.parse(readFileSync(storePath, "utf8")).profiles.current, {
-		"review-refuter": {},
-		"review-validator": {},
-	});
-	assertNoLocalArtifacts();
-});
-
-test("provider review roles skip migration and both projection paths even when discoverable", async (t) => {
-	const roles = ["review-refuter", "review-validator"];
-	const fixture = routingConsumerFixture(t, [...roles, "worker"]);
-	assert.deepEqual(
-		__testing.listDiscoverableAgents(fixture.root).map((agent) => agent.name).sort(),
-		[...roles, "worker"].sort(),
-		"requires only seeded agents; check package-sibling legacy agent directories",
-	);
-
-	const rolePaths = roles.map((role) => join(fixture.root, ".pi", "agents", `${role}.md`));
-	const originals = rolePaths.map((path) => readFileSync(path, "utf8"));
-	const profilePaths = [
-		join(fixture.root, ".pi", "subagents.json"),
-		join(fixture.agentHome, "subagents.json"),
-	];
-	const profile = `${JSON.stringify({ model_profiles: {
-		"review-refuter": "existing-refuter",
-		"review-validator": "existing-validator",
-	} }, null, 2)}\n`;
-	for (const path of profilePaths) writeMarkdown(path, profile);
-	const assignments = {
-		"review-refuter": { model: "openai/alpha", thinking: "off" as const },
-		"review-validator": { model: "openai/beta", thinking: "minimal" as const },
-	};
-	writeMarkdown(join(fixture.root, ".pi", "settings.json"), JSON.stringify({
-		subagents: { agentOverrides: assignments },
-	}));
-	const assertReservedUnchanged = () => {
-		rolePaths.forEach((path, index) => assert.equal(readFileSync(path, "utf8"), originals[index]));
-		for (const path of profilePaths) assert.equal(readFileSync(path, "utf8"), profile);
-	};
-	let visits = 0;
-	fixture.onInput((panel) => {
-		visits += 1;
-		if (visits === 1) {
-			// Rows: orchestrator, set-every-agent header, then the roles and worker.
-			const table = renderComponent(panel);
-			for (const role of roles) assert.equal(table.split(role).length - 1, 1);
-			assert.match(table, /worker\s+inherit/, "a discoverable agent with no profile entry reads as inherit");
-			panel.handleInput("\x1b");
-			return;
-		}
-		panel.handleInput("\x1b");
-	});
-	await fixture.run("td:profiles");
-	assert.equal(visits, 1);
-	assertReservedUnchanged();
-	for (const apply of [applyModelConfig, applyModelConfigAsync]) {
-		await apply(fixture.root, assignments);
-		assertReservedUnchanged();
-		await apply(fixture.root, { "review-refuter": {}, "review-validator": {} });
-		assertReservedUnchanged();
+	assert.equal(table.split("review-refuter").length - 1, 1, "one row, from the discovered agent");
+	assert.match(table, /review-refuter\s+inherit/, "an unconfigured refuter reads as inherit, like worker");
+	assert.match(table, /worker\s+inherit/);
+	const agentPath = join(fixture.root, ".pi", "agents", "review-refuter.md");
+	const profilesPath = join(fixture.root, ".pi", "subagents.json");
+	for (const [apply, model] of [[applyModelConfig, "openai/alpha"], [applyModelConfigAsync, "openai/beta"]] as const) {
+		await apply(fixture.root, { "review-refuter": { model } });
+		assert.ok(readFileSync(agentPath, "utf8").includes(`model: ${model}`), "the selection reaches the agent file");
+		assert.ok(JSON.parse(readFileSync(profilesPath, "utf8")).model_profiles["review-refuter"], "and its model profile");
 	}
-	await applyModelConfigAsync(fixture.root, { worker: { model: "openai/alpha" } });
-	assert.match(readFileSync(join(fixture.root, ".pi", "agents", "worker.md"), "utf8"), /model: openai\/alpha/);
-	assert.ok(JSON.parse(readFileSync(profilePaths[0], "utf8")).model_profiles.worker);
 });
 
 test("an invalid saved routing file does not block the models screen", async (t) => {
@@ -872,11 +752,10 @@ test("models screen render does not auto-apply the Gentle theme and sanitizes ag
 	assert.doesNotMatch(plain, /\[31m/);
 });
 
-test("unconfigured review lenses show a missing model rather than inherited routing", () => {
+test("unconfigured review lenses and the refuter read as inherit, like any agent", () => {
 	const plain = __testing.routingTablePanel({}, ["openai/gpt-5.5"], ["review-risk", "review-refuter", "worker"], 100, undefined, 40).map(stripAnsi).join("\n");
-	assert.match(plain, /review-risk\s+not configured\s+off/);
-	assert.match(plain, /worker\s+inherit\s+inherit/);
-	assert.match(plain, /review-refuter\s+Pi default/);
+	for (const name of ["review-risk", "review-refuter", "worker"]) assert.match(plain, new RegExp(`${name}\\s+inherit\\s+inherit`));
+	assert.doesNotMatch(plain, /not configured|Pi default/);
 });
 
 test("models screen fills the terminal height and keeps every line inside the frame", () => {
@@ -2351,21 +2230,20 @@ test("profile replacement with 23 routes changes files only after confirmation",
 			await fixture.run("td:profiles");
 			assert.equal(fixture.confirmCalls.length, 1);
 			assert.equal(fixture.confirmCalls[0][0], 'Apply profile "team"?');
-			for (const name of names.slice(2)) assert.ok(fixture.confirmCalls[0][1].includes(`${name}: openai/beta · high → inherit`), `confirmation names ${name}`);
+			for (const name of names.slice(1)) assert.ok(fixture.confirmCalls[0][1].includes(`${name}: openai/beta · high → inherit`), `confirmation names ${name}`);
 			assert.deepEqual(fixture.liveSwitches, [], "no orchestrator changes were requested");
 			assert.equal(readFileSync(settingsPath, "utf8"), before[3]);
 			if (!approved) {
 				assert.deepEqual(files.map((path) => readFileSync(path, "utf8")), before, "declining preserves all 23 routes and Markdown, stores and settings byte-identically");
 				return;
 			}
-			assert.deepEqual(JSON.parse(readFileSync(subagentsPath, "utf8")), { max_concurrency: 3, user_setting: { keep: true }, model_profiles: { worker: { model: "openai/alpha" }, "review-refuter": profiles["review-refuter"] } });
+			assert.deepEqual(JSON.parse(readFileSync(subagentsPath, "utf8")), { max_concurrency: 3, user_setting: { keep: true }, model_profiles: { worker: { model: "openai/alpha" } } });
 			assert.deepEqual(JSON.parse(readFileSync(fixture.globalPath, "utf8")), { worker: { model: "openai/alpha" } });
 			assert.equal(JSON.parse(readFileSync(storePath, "utf8")).active, "team");
 			for (const [i, path] of markdown.entries()) {
 				const stored = readFileSync(path, "utf8");
 				assert.ok(stored.endsWith(`User instruction for ${names[i]}.\n`));
 				if (i === 0) { assert.match(stored, /^model: openai\/alpha$/m); assert.doesNotMatch(stored, /^thinking:/m); }
-				else if (i === 1) assert.equal(stored, before[4 + i], "provider review role is not cleared");
 				else { assert.doesNotMatch(stored, /^model:/m); assert.doesNotMatch(stored, /^thinking:/m); }
 			}
 		});
@@ -3056,9 +2934,9 @@ test("effective routing prefers models.json over the materialized stores", (t) =
 });
 
 // Issue #2196: a profile key that names no discovered agent was silently
-// ignored at launch. gentle-pi#2271: provider review roles are routed by key
-// and never have an agent file, so they are never flagged.
-test("the models screen flags profile keys no agent matches and never flags provider review roles", async (t) => {
+// ignored at launch. A review role is an agent like any other: its key is
+// flagged too when no such agent is discovered.
+test("the models screen flags every profile key no agent matches, review roles included", async (t) => {
 	const { fixture, writeStore } = profilesStoreFixture(t);
 	writeStore({
 		team: {
@@ -3076,11 +2954,10 @@ test("the models screen flags profile keys no agent matches and never flags prov
 	await fixture.run("td:profiles");
 	const flat = (rendered: string) => rendered.replace(/\s*│\s*/g, " ").replace(/\s+/g, " ");
 	assert.equal(rendered.split("\n").length, 24, "the frame spans the terminal height");
-	assert.match(flat(rendered), /⚠ Profile key "sdd-design" matches no agent configured in tomidev, so it is ignored at launch\./);
-	assert.doesNotMatch(flat(rendered), /review-refuter"/, "provider review roles are never flagged");
+	assert.match(flat(rendered), /⚠ Profile keys "sdd-design", "review-refuter" match no agent configured in tomidev, so they are ignored at launch\./);
 	assert.match(rendered, /Orchestrator\s+nan\/glm5\.3\s+high/);
 	assert.match(rendered, /worker\s+openai\/alpha\s+high/);
-	assert.match(rendered, /review-refuter\s+nan\/glm5\.3\s+high/);
+	assert.doesNotMatch(rendered, /review-refuter\s+nan\/glm5\.3/, "an undiscovered role gets no row");
 });
 
 test("at 60 columns the unmatched-key notice wraps instead of being cut", async (t) => {
@@ -3794,184 +3671,6 @@ test("Enter switches only the selecting session's orchestrator and leaves shared
 	assert.equal(readFileSync(settingsPath, "utf8"), beforeSettings);
 	assert.equal(existsSync(fixture.globalPath), false);
 	assert.equal(existsSync(join(fixture.root, ".pi", "subagents.json")), false);
-});
-
-test("reviewer routing uses the selecting session snapshot without leaking to other sessions", (t) => {
-	const { fixture, writeStore } = profilesStoreFixture(t);
-	// No active profile: an unbound session inherits none, so it reads the global routing.
-	writeStore({ team: {} });
-	mkdirSync(fixture.configHome, { recursive: true });
-	writeFileSync(fixture.globalPath, JSON.stringify({ "review-risk": { model: "openai/global" }, "review-reliability": { model: "openai/global" } }));
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => { resetSessionProfileBindingsForTesting(); resetFrozenInheritedProfilesForTesting(); });
-	bindSessionProfile("selecting-session", "team", { "review-risk": { model: "openai/session", thinking: "high" } });
-	const selected = __testing.readReviewerModelConfig(fixture.root, "selecting-session");
-	assert.equal(selected["review-risk"]?.model, "openai/session");
-	assert.equal(selected["review-reliability"], undefined, "a complete session snapshot never falls back per role");
-	assert.equal(__testing.readReviewerModelConfig(fixture.root, "other-session")["review-risk"]?.model, "openai/global");
-	assert.equal(__testing.readReviewerModelConfig(fixture.root, undefined)["review-risk"]?.model, "openai/global");
-});
-
-test("reviewer routing follows the profile the session froze at startup, not later global routing", (t) => {
-	const { fixture, writeStore } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	writeStore({ sol: { "review-risk": { model: "openai/sol" } } }, "sol");
-	writeFileSync(fixture.globalPath, JSON.stringify({ "review-risk": { model: "nan/flash" } }));
-	freezeSessionProfileAtStartup({ sessionId: "frozen-session", cwd: fixture.root, configHome: fixture.configHome });
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(fixture.root, "frozen-session")).selection, "openai/sol");
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(fixture.root, undefined)).selection, "nan/flash");
-});
-
-test("provider review roles fall back to the session profile orchestrator before the persisted default", (t) => {
-	const { fixture, writeStore, writeSettings } = profilesStoreFixture(t);
-	writeStore({ sol: {} }, "sol");
-	writeSettings({ defaultProvider: "nan", defaultModel: "flash" });
-	bindSessionProfile("bound-session", "sol", { orchestrator: { model: "openai/sol", thinking: "high" }, "review-validator": { model: "openai/validator" } });
-	const routing = __testing.readReviewerModelConfig(fixture.root, "bound-session");
-	assert.deepEqual(__testing.reviewHostRelaySelection("review-refuter", routing), { selection: "openai/sol", thinking: "high", routingKey: "review-refuter" });
-	assert.equal(__testing.reviewHostRelaySelection("review-validator", routing).selection, "openai/validator");
-	assert.deepEqual(__testing.reviewHostRelaySelection("risk", routing), { routingKey: "review-risk" }, "lens roles stay fail-closed");
-	assert.equal(__testing.reviewHostRelaySelection("review-refuter", {}).selection, "nan/flash", "without a session orchestrator the persisted default still applies");
-});
-
-test("provider review roles skip the orchestrator fallback for an inherited profile", (t) => {
-	const { fixture, writeStore, writeSettings } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	// Inherited routing drops the orchestrator key, so only Use in this session feeds the fallback.
-	writeStore({ sol: { orchestrator: { model: "openai/sol" }, "review-risk": { model: "openai/sol-risk" } } }, "sol");
-	writeSettings({ defaultProvider: "nan", defaultModel: "flash" });
-	freezeSessionProfileAtStartup({ sessionId: "inherited-session", cwd: fixture.root, configHome: fixture.configHome });
-	const routing = __testing.readReviewerModelConfig(fixture.root, "inherited-session");
-	assert.equal(__testing.reviewHostRelaySelection("risk", routing).selection, "openai/sol-risk");
-	assert.equal(__testing.reviewHostRelaySelection("review-refuter", routing).selection, "nan/flash");
-});
-
-// gentle-shell#2742, section 8: only a startup record carries the orchestrator;
-// a freeze at the session's own start knows the definition but records nothing.
-test("provider review roles skip the orchestrator fallback for a profile frozen at the session's own start", (t) => {
-	const { fixture, writeStore, writeSettings } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	writeStore({ sol: { orchestrator: { model: "openai/sol" }, "review-risk": { model: "openai/sol-risk" } } }, "sol");
-	writeSettings({ defaultProvider: "nan", defaultModel: "flash" });
-	freezeSessionProfileAtOwnStart({ sessionId: "own-start-session", cwd: fixture.root, configHome: fixture.configHome });
-	const routing = __testing.readReviewerModelConfig(fixture.root, "own-start-session");
-	assert.equal(__testing.reviewHostRelaySelection("risk", routing).selection, "openai/sol-risk");
-	assert.equal(__testing.reviewHostRelaySelection("review-validator", routing).selection, "nan/flash");
-});
-
-test("provider review roles skip the orchestrator fallback for a repository pin", (t) => {
-	const { fixture, writeStore, writeSettings, localPinPath, writePin } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	// Pinned routing drops the orchestrator key, so the pin's own orchestrator never feeds the fallback.
-	writeStore({ pinned: { orchestrator: { model: "openai/pinned" }, "review-risk": { model: "openai/pinned-risk" } } });
-	writePin(localPinPath, "pinned");
-	writeSettings({ defaultProvider: "nan", defaultModel: "flash" });
-	const routing = __testing.readReviewerModelConfig(fixture.root, undefined);
-	assert.equal(__testing.reviewHostRelaySelection("risk", routing).selection, "openai/pinned-risk");
-	assert.equal(__testing.reviewHostRelaySelection("review-refuter", routing).selection, "nan/flash");
-	assert.equal(__testing.reviewHostRelaySelection("review-validator", routing).selection, "nan/flash");
-});
-
-test("reviewer routing keeps a frozen pin snapshot after the pin changes", (t) => {
-	const { fixture, writeStore, writeSettings, localPinPath, writePin } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	writeStore({
-		pinned: { orchestrator: { model: "openai/pinned" }, "review-risk": { model: "openai/pinned-risk" } },
-		later: { "review-risk": { model: "openai/later-risk" }, "review-refuter": { model: "openai/later-refuter" } },
-	});
-	writePin(localPinPath, "pinned");
-	writeSettings({ defaultProvider: "nan", defaultModel: "flash" });
-	freezeSessionProfileAtStartup({ sessionId: "pinned-session", cwd: fixture.root, configHome: fixture.configHome });
-	writePin(localPinPath, "later");
-	const routing = __testing.readReviewerModelConfig(fixture.root, "pinned-session");
-	assert.equal(__testing.reviewHostRelaySelection("risk", routing).selection, "openai/pinned-risk");
-	assert.equal(__testing.reviewHostRelaySelection("review-refuter", routing).selection, "nan/flash");
-	assert.equal(__testing.reviewHostRelaySelection("review-validator", routing).selection, "nan/flash");
-});
-
-test("reviewer routing of a session frozen without a profile ignores a pin added later", (t) => {
-	const { fixture, writeStore, localPinPath, writePin } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	writeStore({ later: { "review-risk": { model: "openai/later-risk" } } });
-	mkdirSync(fixture.configHome, { recursive: true });
-	writeFileSync(fixture.globalPath, JSON.stringify({ "review-risk": { model: "openai/global" } }));
-	freezeSessionProfileAtStartup({ sessionId: "unpinned-session", cwd: fixture.root, configHome: fixture.configHome });
-	writePin(localPinPath, "later");
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(fixture.root, "unpinned-session")).selection, "openai/global");
-});
-
-test("reviewer routing in follow mode reads the profile the target resolves now", (t) => {
-	const { fixture, writeStore, localPinPath, writePin } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	const previous = process.env.TOMIDEV_PROFILE_FOLLOW;
-	process.env.TOMIDEV_PROFILE_FOLLOW = "1";
-	t.after(() => {
-		if (previous === undefined) delete process.env.TOMIDEV_PROFILE_FOLLOW;
-		else process.env.TOMIDEV_PROFILE_FOLLOW = previous;
-		resetFrozenInheritedProfilesForTesting();
-	});
-	writeStore({ sol: { "review-risk": { model: "openai/sol" } } }, "sol");
-	mkdirSync(fixture.configHome, { recursive: true });
-	writeFileSync(fixture.globalPath, JSON.stringify({ "review-risk": { model: "openai/global" } }));
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(fixture.root, "follow-session")).selection, "openai/sol");
-	writeStore({ sol: { "review-risk": { model: "openai/sol" } }, moon: { "review-risk": { model: "openai/moon" } } }, "moon");
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(fixture.root, "follow-session")).selection, "openai/moon");
-});
-
-test("provider review roles ignore an orchestrator saved in global routing", (t) => {
-	const { fixture, writeStore, writeSettings } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	writeStore({ team: {} });
-	writeSettings({ defaultProvider: "nan", defaultModel: "flash" });
-	mkdirSync(fixture.configHome, { recursive: true });
-	writeFileSync(fixture.globalPath, JSON.stringify({ orchestrator: { model: "openai/stale" } }));
-	const routing = __testing.readReviewerModelConfig(fixture.root, undefined);
-	assert.equal(__testing.reviewHostRelaySelection("review-refuter", routing).selection, "nan/flash");
-	assert.equal(__testing.reviewHostRelaySelection("review-validator", routing).selection, "nan/flash");
-});
-
-test("reviewer routing of a session frozen without a profile uses a foreign repository's own pin", (t) => {
-	const { fixture, writeStore } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	const foreignRoot = join(fixture.root, "foreign");
-	const identity = (path: string) => path.startsWith(foreignRoot)
-		? { root: foreignRoot, commonDir: join(foreignRoot, ".git") }
-		: { root: join(fixture.root, "worktree"), commonDir: join(fixture.root, "git-common") };
-	setProfilePinWorktreeResolverForTesting(identity);
-	writeStore({ theirs: { "review-risk": { model: "openai/theirs" } } });
-	mkdirSync(fixture.configHome, { recursive: true });
-	writeFileSync(fixture.globalPath, JSON.stringify({ "review-risk": { model: "openai/global" } }));
-	freezeSessionProfileAtStartup({ sessionId: "home-session", cwd: fixture.root, configHome: fixture.configHome });
-	const foreignPin = join(foreignRoot, ".git", "gentle-ai", "profile-pin.json");
-	mkdirSync(dirname(foreignPin), { recursive: true });
-	writeFileSync(foreignPin, `${JSON.stringify({ kind: PROFILE_PIN_KIND, version: PROFILE_PIN_VERSION, profile: "theirs" }, null, 2)}\n`);
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(foreignRoot, "home-session", fixture.root)).selection, "openai/theirs");
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(fixture.root, "home-session", fixture.root)).selection, "openai/global", "the session's own repository still ignores pins");
-});
-
-test("reviewer routing of a session started outside Git uses the target repository's pin", (t) => {
-	const { fixture, writeStore } = profilesStoreFixture(t);
-	resetFrozenInheritedProfilesForTesting();
-	t.after(() => resetFrozenInheritedProfilesForTesting());
-	const repoRoot = join(fixture.root, "repo");
-	const outside = join(fixture.root, "outside");
-	mkdirSync(outside, { recursive: true });
-	setProfilePinWorktreeResolverForTesting((path: string) => path.startsWith(repoRoot) ? { root: repoRoot, commonDir: join(repoRoot, ".git") } : undefined);
-	writeStore({ theirs: { "review-risk": { model: "openai/theirs" } } });
-	mkdirSync(fixture.configHome, { recursive: true });
-	writeFileSync(fixture.globalPath, JSON.stringify({ "review-risk": { model: "openai/global" } }));
-	freezeSessionProfileAtStartup({ sessionId: "outside-session", cwd: outside, configHome: fixture.configHome });
-	const pin = join(repoRoot, ".git", "gentle-ai", "profile-pin.json");
-	mkdirSync(dirname(pin), { recursive: true });
-	writeFileSync(pin, `${JSON.stringify({ kind: PROFILE_PIN_KIND, version: PROFILE_PIN_VERSION, profile: "theirs" }, null, 2)}\n`);
-	assert.equal(__testing.reviewHostRelaySelection("risk", __testing.readReviewerModelConfig(repoRoot, "outside-session", outside)).selection, "openai/theirs");
 });
 
 test("Enter preserves session-only routing when the orchestrator is absent or cannot switch", async (t) => {

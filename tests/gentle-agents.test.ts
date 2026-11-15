@@ -8039,10 +8039,10 @@ test("subagent_run does not warn about a key that matches another discovered age
 	assert.equal(dialogs.filter((message) => /did not match any agent/.test(message)).length, 0, "a key naming a discovered agent is never unmatched");
 });
 
-// Issue #2430: review-refuter and review-validator are provider review roles
-// routed by key (gentle-pi#2271), never agent files, so the launch warning must
-// not report them as unmatched; a real typo next to them is still named.
-test("subagent_run never reports provider review routing keys as unmatched", async (t) => {
+// Review roles are agents like any other: a discovered review-refuter matches
+// its routing key, and a key with no agent (the retired review-validator, a
+// typo) is reported as unmatched.
+test("subagent_run matches a discovered review-refuter and reports review keys without an agent", async (t) => {
 	const child = fakePi();
 	const runtime = deps();
 	captureLaunches(t);
@@ -8051,15 +8051,19 @@ test("subagent_run never reports provider review routing keys as unmatched", asy
 	ctx.sessionManager.getSessionId = () => "provider-review-roles";
 	mkdirSync(join(cwd, ".pi"), { recursive: true });
 	const subagents = join(cwd, ".pi", "subagents.json");
-	t.after(() => rmSync(subagents, { force: true }));
+	mkdirSync(join(cwd, ".pi", "agents"), { recursive: true });
+	const refuter = join(cwd, ".pi", "agents", "review-refuter.md");
+	t.after(() => { rmSync(subagents, { force: true }); rmSync(refuter, { force: true }); });
+	writeFileSync(refuter, "---\nname: review-refuter\ndescription: refutes findings\ntools: [read]\n---\nRefute.");
 	writeFileSync(subagents, `${JSON.stringify({ model_profiles: { "review-refuter": { model: "openai/alpha" }, "review-validator": { model: "openai/beta" }, explor: { model: "openai/gamma" } } })}\n`);
 	await child.fire("session_start", ctx);
 	await child.tools.get("subagent_run")!.execute("run", { agent: "explore", task: "first", mode: "background" }, undefined, undefined, ctx);
 	await tick();
 	const warnings = dialogs.filter((message) => /did not match any agent/.test(message));
-	assert.equal(warnings.length, 1, "the typo is still reported once");
+	assert.equal(warnings.length, 1, "unmatched keys are reported once");
 	assert.match(warnings[0]!, /"explor" did not match any agent and was ignored\./);
-	assert.doesNotMatch(warnings[0]!, /review-refuter|review-validator/);
+	assert.match(warnings[0]!, /"review-validator" did not match any agent and was ignored\./);
+	assert.doesNotMatch(warnings[0]!, /review-refuter/, "a discovered agent matches its key");
 });
 
 // A profile bound with "Use in this session" keeps the reserved `orchestrator`

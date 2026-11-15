@@ -25,7 +25,7 @@ import { resolveProjectPiSdkVersion, runNpmWithEnv } from "../scripts/test-packe
 
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const MANAGED_EXEMPLAR_FILE = "gentle-ai-explore.md";
-const RETIRED_REFUTER_FILE = "review-refuter.md";
+const RETIRED_VALIDATOR_FILE = "review-validator.md";
 const REVIEW_RISK_FILE = "review-risk.md";
 const V013_REVIEW_RISK_FIXTURE = join(
 	PACKAGE_ROOT,
@@ -59,10 +59,11 @@ const V014_MANAGED_ASSETS = join(
 );
 // gentle-pi#311 P5: the managed-asset installer mechanism tests use
 // gentle-ai-explore.md as their exemplar (packaged, absent from the v0.13
-// manifest) after review-refuter.md was retired together with every
-// Pi-authored adversarial review verdict.
+// manifest) after the Pi-authored adversarial review agents were retired.
+// review-refuter.md is packaged again as the code-review refuter; only
+// review-validator.md stays retired.
 const MANAGED_EXEMPLAR_TOOLS = ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "mcp__codegraph__codegraph_explore"];
-const RETIRED_ADVERSARIAL_AGENTS = ["review-refuter.md", "review-validator.md"];
+const RETIRED_ADVERSARIAL_AGENTS = ["review-validator.md"];
 
 interface ManagedAssetsManifest {
 	schemaVersion: number;
@@ -896,13 +897,19 @@ test("selective installation retires only assets belonging to the selected owner
 				assert.equal(readFileSync(join(agentHome, "agents", name), "utf8"), "Previously managed review agent\n");
 			}
 		}
-		writeFileSync(join(agentHome, "agents", "review-validator.md"), "User-modified retired agent\n");
+		const validatorPath = join(agentHome, "agents", "review-validator.md");
 		installPackageAssets(agentHome, false, ["review"]);
-		assert.equal(existsSync(join(agentHome, "agents", "review-refuter.md")), false);
-		assert.equal(readFileSync(join(agentHome, "agents", "review-validator.md"), "utf8"), "User-modified retired agent\n");
-		for (const name of RETIRED_ADVERSARIAL_AGENTS) {
-			assert.equal(installedAssetManifest(agentHome).assets[`agents/${name}`], undefined);
-		}
+		assert.equal(existsSync(validatorPath), false, "a hash-proven managed copy of a retired asset is deleted");
+		assert.equal(installedAssetManifest(agentHome).assets["agents/review-validator.md"], undefined);
+		assert.equal(existsSync(join(agentHome, "agents", "review-refuter.md")), true, "the refuter is a packaged review asset");
+		// A user-modified copy on the retired path stays and only loses managed ownership.
+		const owned = installedAssetManifest(agentHome);
+		owned.assets["agents/review-validator.md"] = sha256("Previously managed review agent\n");
+		writeFileSync(manifestPath, JSON.stringify(owned, null, 2));
+		writeFileSync(validatorPath, "User-modified retired agent\n");
+		installPackageAssets(agentHome, false, ["review"]);
+		assert.equal(readFileSync(validatorPath, "utf8"), "User-modified retired agent\n");
+		assert.equal(installedAssetManifest(agentHome).assets["agents/review-validator.md"], undefined);
 	});
 });
 
@@ -913,7 +920,7 @@ const EXPECTED_OWNER_ASSETS: Record<PackageAssetOwner, readonly string[]> = {
 	],
 	review: [
 		"agents/jd-judge-a.md", "agents/jd-judge-b.md",
-		"agents/review-readability.md", "agents/review-reliability.md",
+		"agents/review-readability.md", "agents/review-refuter.md", "agents/review-reliability.md",
 		"agents/review-resilience.md", "agents/review-risk.md",
 	],
 };
@@ -954,10 +961,10 @@ test("all-assets installation covers every retained packaged file with explicit 
 		assert.equal(getPackageAssetOwner(key), undefined, "unknown assets must not default to SDD");
 	}
 	withIsolatedAssetHome((agentHome) => {
-		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 9, chains: 0, support: 2, skipped: 0 });
+		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 10, chains: 0, support: 2, skipped: 0 });
 		assert.deepEqual(Object.keys(installedAssetManifest(agentHome).assets).sort(), packaged);
-		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 0, chains: 0, support: 0, skipped: 11 });
-		assert.deepEqual(installPackageAssets(agentHome, true), { agents: 9, chains: 0, support: 2, skipped: 0 });
+		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 0, chains: 0, support: 0, skipped: 12 });
+		assert.deepEqual(installPackageAssets(agentHome, true), { agents: 10, chains: 0, support: 2, skipped: 0 });
 	});
 });
 
@@ -1117,27 +1124,26 @@ test("legacy research retirement requires exact ownership and preserves edited c
 });
 
 test("the retired Pi adversarial role agents are not packaged", () => {
-	// gentle-pi#311 P5: the refuter and targeted validator verdicts execute
-	// through Go-owned pi processes via provider-rendered self-contained
-	// vectors; the Pi-authored agent definitions must stay deleted.
+	// gentle-pi#311 P5 retired the Pi-authored refuter and validator. The
+	// refuter returned as the code-review refuter; the validator stays deleted.
 	for (const retired of RETIRED_ADVERSARIAL_AGENTS) {
 		assert.ok(!existsSync(join(PACKAGE_ROOT, "assets", "agents", retired)), `${retired} must stay deleted`);
 	}
 });
 
 test("forced package installation preserves same-path user-authored agents and separate shadows, including on retired asset paths", () => {
-	// The user-authored file below sits on the RETIRED review-refuter.md path:
+	// The user-authored file below sits on the RETIRED review-validator.md path:
 	// this also pins that gentle-pi#311 P5 asset retirement deletes only
 	// hash-proven package-managed copies, never user content.
 	const temporaryAgentHome = mkdtempSync(join(tmpdir(), "gentle-pi-refuter-home-"));
 	const temporaryProject = mkdtempSync(join(tmpdir(), "gentle-pi-refuter-project-"));
 	const previousAgentHome = process.env.TOMIDEV_AGENT_HOME;
-	const samePathUserAgent = join(temporaryAgentHome, "agents", RETIRED_REFUTER_FILE);
-	const userShadow = join(temporaryAgentHome, "subagents", RETIRED_REFUTER_FILE);
-	const projectOverride = join(temporaryProject, ".pi", "agents", RETIRED_REFUTER_FILE);
+	const samePathUserAgent = join(temporaryAgentHome, "agents", RETIRED_VALIDATOR_FILE);
+	const userShadow = join(temporaryAgentHome, "subagents", RETIRED_VALIDATOR_FILE);
+	const projectOverride = join(temporaryProject, ".pi", "agents", RETIRED_VALIDATOR_FILE);
 	const userAgentSource = [
 		"---",
-		"name: review-refuter",
+		"name: review-validator",
 		"tools:",
 		"  - read",
 		"  - bash",
@@ -1964,9 +1970,9 @@ test("Tomidev Shell v1.0.0 package manifest declares the release version", () =>
 	assert.ok(packageJson.files?.includes("contracts/"));
 
 	const verifier = readFileSync(join(PACKAGE_ROOT, "scripts", "verify-package-files.mjs"), "utf8");
-	// gentle-pi#311 P5: the retired adversarial role agents must not be pinned
-	// as required package files, while the append-only migration history stays.
-	assert.doesNotMatch(verifier, /assets\/agents\/review-refuter\.md/);
+	// The retired validator must not be pinned as a required package file, the
+	// packaged refuter must, and the append-only migration history stays.
+	assert.match(verifier, /assets\/agents\/review-refuter\.md/);
 	assert.doesNotMatch(verifier, /assets\/agents\/review-validator\.md/);
 	assert.match(verifier, /assets\/migrations\/managed-assets-v0\.13\.json/);
 	assert.match(verifier, /assets\/migrations\/managed-assets-v0\.14\.json/);

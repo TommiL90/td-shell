@@ -91,6 +91,7 @@ export const requiredPaths = [
   "assets/agents/jd-judge-a.md",
   "assets/agents/jd-judge-b.md",
   "assets/agents/review-readability.md",
+  "assets/agents/review-refuter.md",
   "assets/agents/review-reliability.md",
   "assets/agents/review-resilience.md",
   "assets/agents/review-risk.md",

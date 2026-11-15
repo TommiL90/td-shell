@@ -55,7 +55,8 @@ For substantial planned work, even when the project does not define plan judges,
 - **gentle-ai-worker**: Scoped writer restricted to allowed surfaces and `.agents/designs/features/`. Uses test-first on the project's acceptance criteria (`checks.md` in the fallback). Never commits or pushes.
 - **gentle-ai-verify**: Read-only independent verification against project criteria (`checks.md` in the fallback), running proof commands and mutation probes (default 3).
 - **jd-judge-a & jd-judge-b**: Independent blind judges critiquing design, obligations, and sensitive diffs.
-- **review-risk, review-readability, review-reliability, review-resilience**: Specialized review lenses dispatched for code reviews.
+- **review-risk, review-readability, review-reliability, review-resilience**: Specialized review lenses dispatched for code reviews, selected by consequence.
+- **review-refuter**: Independent read-only refuter. Judges the Critical and Important findings of a code review (corroborated, refuted, inconclusive) before the orchestrator corrects anything.
 
 ## Strict Safety Constraints
 

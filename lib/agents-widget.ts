@@ -365,6 +365,7 @@ const REVIEWER_LABELS: Readonly<Record<string, string>> = {
 	"review-readability": "Readability",
 	"review-reliability": "Reliability",
 	"review-resilience": "Resilience",
+	"review-refuter": "Refuter",
 };
 
 function agentKind(agent: string): string {

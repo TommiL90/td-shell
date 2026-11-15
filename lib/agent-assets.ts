@@ -538,9 +538,10 @@ function copyDirectoryFiles(
 }
 
 // Assets retired by gentle-pi#311 P5: the Pi-owned adversarial review actors.
-// The refuter and validator verdicts now execute through Go-owned pi
-// processes via provider-rendered self-contained vectors, so these agent
-// definitions have no runtime consumer. The migration manifests under
+// Only the validator stays retired: `agents/review-refuter.md` is a packaged
+// agent again (the code-review refuter), so an installed legacy copy is
+// refreshed by the ordinary managed-asset path instead of deleted here.
+// The migration manifests under
 // assets/migrations are append-only legacy-hash HISTORY (adoption evidence
 // for force-installs) with no removal semantics, so history stays untouched
 // and retirement happens here: an installed copy is deleted only when its
@@ -558,7 +559,6 @@ const RETIRED_MANAGED_ASSETS = Object.freeze([
 	"chains/sdd-plan.chain.md",
 	"chains/sdd-verify.chain.md",
 	"gentle-ai/support/sdd-status-contract.md",
-	"agents/review-refuter.md",
 	"agents/review-validator.md",
 ]);
 

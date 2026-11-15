@@ -25,7 +25,7 @@ For substantial planned work, review the same project plan before execution, eve
 
 ## Review lenses
 
-Code review is `requesting-code-review` and runs only on explicit request or at the final checkpoint, never per task. The orchestrator selects the review lenses that fit the touched surface, as `requesting-code-review` defines them, and dispatches each as an independent read-only reviewer. Lens findings are adjudicated like judge findings and never applied automatically. A lens never replaces the named-item verifier or a functional check.
+Code review is `requesting-code-review` and runs only on explicit request or at the final checkpoint, never per task. The final checkpoint is the closure of Full Lean work, after the verifier reports PASS and before delivery. When another lane closes with `Risk: item N`, offer the review in one line naming the lenses; it runs only when the user accepts, never where the project forbids it. Select lenses by consequence and dispatch each as an independent read-only reviewer with the reviewed range and intent. Findings are never applied automatically, and the orchestrator never rejects a Critical or Important finding alone: `review-refuter` judges them first, then one correction and one scoped recheck, as the skill defines. A lens never replaces the named-item verifier or a functional check.
 
 ## Frontend and in-browser verification
 

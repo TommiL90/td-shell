@@ -776,10 +776,10 @@ async function run() {
 			const ctx = createCtx(noUiCwd, true);
 			await commands.get(diagnostic).handler("", ctx);
 		}
-		// gentle-pi#311 P5: the Pi-authored adversarial role agents are retired;
-		// installation must not (re)create them.
+		// The code-review refuter is a packaged agent; the validator stays
+		// retired and installation must not (re)create it.
 		const installedRefuterPath = join(globalAgentHome, "agents", "review-refuter.md");
-		assert.equal(existsSync(installedRefuterPath), false, "the retired review-refuter agent must not be installed");
+		assert.equal(existsSync(installedRefuterPath), true, "the review-refuter agent must be installed");
 		assert.equal(
 			existsSync(join(globalAgentHome, "agents", "review-validator.md")),
 			false,
@@ -869,7 +869,7 @@ async function run() {
 		assert.equal(
 			refreshedManagedAssets.assets["agents/review-refuter.md"],
 			undefined,
-			"a user-authored same-path retired asset must stay unowned",
+			"a user-authored same-path agent must stay unowned",
 		);
 	} finally {
 		process.env.TOMIDEV_AGENT_HOME = globalAgentHome;
