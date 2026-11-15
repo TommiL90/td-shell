@@ -17,7 +17,7 @@ interface Options {
 	enabled?: boolean; mode?: string; child?: boolean; malformed?: boolean; readError?: boolean; absent?: boolean;
 	deferred?: boolean; slowProbe?: boolean; holdPlayback?: boolean; noUnsubscribe?: boolean; unavailable?: boolean; fail?: boolean;
 	capabilities?: Set<"wav" | "ogg" | "flac">;
-	percent?: number | null; visualNotice?: boolean;
+	percent?: number | null; visualNotice?: boolean; contextWindow?: number; reserveTokens?: number; compactionEnabled?: boolean;
 }
 function harness(options: Options = {}) {
 	const id = options.sessionId ?? `parent-${++nextSession}`;
@@ -43,11 +43,15 @@ function harness(options: Options = {}) {
 		e === "context.high" ? "builtin:attention" : e.endsWith("failed") ? "builtin:error" : e === "agent.cancelled" ? "builtin:attention" : "builtin:success"]));
 	// SAFETY: this owner reads only mode, session identity, context usage and local notify, never session entries/model APIs.
 	let percent: number | null = options.percent ?? null;
+	// A 1M window keeps the threshold at the 95% cap with Pi's default reserve.
+	let contextWindow = options.contextWindow ?? 1_048_576;
 	const ctx = { mode: options.mode ?? "tui", hasUI: true, sessionManager: { getSessionId: () => id },
-		getContextUsage: () => ({ tokens: null, contextWindow: 100, percent }),
+		getContextUsage: () => ({ tokens: percent === null ? null : Math.round(percent * contextWindow / 100), contextWindow, percent }),
 		ui: { notify: (s: string) => notes.push(s) } } as unknown as ExtensionContext;
 	const deps = { now: () => time, env: { TOMIDEV_AGENTS_CHILD: options.child ? "1" : "0", TOMIDEV_INTERACTIVE_HOST: "1" },
 		visualNotice: () => options.visualNotice ?? true,
+		// Never read the real Pi settings from a test.
+		autoCompaction: () => ({ enabled: options.compactionEnabled ?? true, reserveTokens: options.reserveTokens ?? 16_384 }),
 		setTimeout: (fn: () => void, delay: number) => { const id = ++nextTimer; timers.set(id, { fn, at: time + delay }); return id; },
 		clearTimeout: (id: number) => { timers.delete(id); },
 		read: () => ({ settings: structuredClone(settings), source: options.absent ? "default" as const : "global_file" as const,
@@ -79,6 +83,7 @@ function harness(options: Options = {}) {
 	};
 	return { id, pi, ctx, deps, retire, emit, start, source, played, signals, permits, releases, probeReleases, notes, native, bus, timers, advance,
 		setPercent: (value: number | null) => { percent = value; },
+		setContextWindow: (value: number) => { contextWindow = value; },
 		get probes() { return probes; }, get writes() { return writes; }, get attempts() { return attempts; } };
 }
 const listeners = (map: Map<string, Set<any>>) => [...map.values()].reduce((n, set) => n + set.size, 0);
@@ -115,34 +120,34 @@ test("context.high warns once per high episode and rearms only below the thresho
 	const h = harness({ visualNotice: false }); try {
 		await h.start();
 		const warnings = () => h.played.filter(sound => sound === "builtin:attention").length;
-		h.setPercent(90); await h.emit("turn_end", { outcome: "completed" });
+		h.setPercent(95); await h.emit("turn_end", { outcome: "completed" });
 		assert.equal(warnings(), 1, "reaching the threshold plays once");
-		h.setPercent(92); await h.emit("turn_end", { outcome: "completed" });
+		h.setPercent(96); await h.emit("turn_end", { outcome: "completed" });
 		assert.equal(warnings(), 1, "repeated readings above the threshold stay silent");
 		h.played.length = 0;
 		await h.emit("agent_start", {}); await h.emit("model_select", {});
 		assert.equal(warnings(), 0, "agent_start and model_change re-evaluate without warning again");
 		h.setPercent(40); await h.emit("turn_end", { outcome: "completed" });
-		h.setPercent(95); await h.emit("turn_end", { outcome: "completed" });
+		h.setPercent(97); await h.emit("turn_end", { outcome: "completed" });
 		assert.equal(warnings(), 1, "dropping below the threshold rearms a new episode");
 	} finally { h.retire(); }
 });
 
-test("same-session reload preserves the context episode until usage drops below 90%", async () => {
-	const h = harness({ percent: 93 }); try {
+test("same-session reload preserves the context episode until usage drops below the threshold", async () => {
+	const h = harness({ percent: 96 }); try {
 		await h.start(); await h.emit("turn_end");
 		assert.equal(h.played.length, 1); assert.equal(h.notes.length, 1);
 		await h.start("reload"); await h.emit("turn_end");
 		assert.equal(h.played.length, 1, "same-session reload must not repeat audio");
 		assert.equal(h.notes.length, 1, "same-session reload must not repeat the visual notice");
 		h.setPercent(40); await h.emit("turn_end");
-		h.setPercent(93); await h.emit("turn_end");
+		h.setPercent(96); await h.emit("turn_end");
 		assert.equal(h.played.length, 2); assert.equal(h.notes.length, 2);
 	} finally { h.retire(); }
 });
 
 test("shutdown followed by the same session ID rearms the context episode", async () => {
-	const h = harness({ percent: 93 }); try {
+	const h = harness({ percent: 96 }); try {
 		await h.start(); await h.emit("turn_end");
 		assert.equal(h.played.length, 1); assert.equal(h.notes.length, 1);
 		await h.emit("session_shutdown", { reason: "reload" });
@@ -153,7 +158,7 @@ test("shutdown followed by the same session ID rearms the context episode", asyn
 });
 
 test("changed session ID without shutdown rearms the context episode", async () => {
-	const h = harness({ percent: 93 }); try {
+	const h = harness({ percent: 96 }); try {
 		await h.start(); await h.emit("turn_end");
 		const fresh = { ...h.ctx, sessionManager: { ...h.ctx.sessionManager, getSessionId: () => "fresh-without-shutdown" } };
 		await h.emit("session_start", { reason: "new" }, fresh);
@@ -165,13 +170,13 @@ test("changed session ID without shutdown rearms the context episode", async () 
 test("successful compaction rearms while a canceled compaction preserves the latch", async () => {
 	const h = harness(); try {
 		await h.start();
-		h.setPercent(91); await h.emit("turn_end", { outcome: "completed" }); assert.equal(h.played.length, 1);
+		h.setPercent(96); await h.emit("turn_end", { outcome: "completed" }); assert.equal(h.played.length, 1);
 		h.setPercent(null); await h.emit("session_compact_failed", { aborted: true }); await h.emit("turn_end", { outcome: "completed" });
 		assert.equal(h.played.length, 1, "a canceled or failed compaction must not rearm");
-		h.setPercent(93); await h.emit("turn_end", { outcome: "completed" });
+		h.setPercent(96); await h.emit("turn_end", { outcome: "completed" });
 		assert.equal(h.played.length, 1, "an unknown reading preserves the latch so the episode cannot warn twice");
 		await h.emit("session_compact", { reason: "threshold" });
-		h.setPercent(93); await h.emit("turn_end", { outcome: "completed" });
+		h.setPercent(96); await h.emit("turn_end", { outcome: "completed" });
 		assert.equal(h.played.length, 2, "a successful compaction rearms");
 	} finally { h.retire(); }
 });
@@ -179,27 +184,69 @@ test("successful compaction rearms while a canceled compaction preserves the lat
 test("a new session rearms the context warning for the fresh session", async () => {
 	const h = harness(); try {
 		await h.start();
-		h.setPercent(91); await h.emit("turn_end", { outcome: "completed" }); assert.equal(h.played.length, 1);
+		h.setPercent(96); await h.emit("turn_end", { outcome: "completed" }); assert.equal(h.played.length, 1);
 		await h.emit("session_shutdown", { reason: "new" });
 		const fresh = { ...h.ctx, sessionManager: { ...h.ctx.sessionManager, getSessionId: () => "fresh-context" } };
 		await h.emit("session_start", { reason: "new" }, fresh);
-		h.setPercent(91); await h.emit("turn_end", { outcome: "completed" }, fresh);
+		h.setPercent(96); await h.emit("turn_end", { outcome: "completed" }, fresh);
 		assert.equal(h.played.length, 2, "the new session warns again");
 	} finally { h.retire(); }
 });
 
 test("the visual context warning is independent from the audio switch", async () => {
 	const silent = harness({ enabled: false }); try {
-		await silent.start(); silent.setPercent(93); await silent.emit("turn_end", { outcome: "completed" });
+		await silent.start(); silent.setPercent(96); await silent.emit("turn_end", { outcome: "completed" });
 		assert.equal(silent.played.length, 0, "disabled audio stays silent");
 		assert.equal(silent.notes.length, 1, "the visual warning still fires with audio off");
-		assert.match(silent.notes[0]!, /90/);
+		assert.match(silent.notes[0]!, /96%.*warning at 95%/);
 	} finally { silent.retire(); }
 	const visualOff = harness({ visualNotice: false }); try {
-		await visualOff.start(); visualOff.setPercent(93); await visualOff.emit("turn_end", { outcome: "completed" });
+		await visualOff.start(); visualOff.setPercent(96); await visualOff.emit("turn_end", { outcome: "completed" });
 		assert.equal(visualOff.played.length, 1, "audio still fires when the visual warning is off");
 		assert.deepEqual(visualOff.notes, [], "the visual warning stays off");
 	} finally { visualOff.retire(); }
+});
+
+test("on a 200k window the warning fires before Pi's own compaction, using Pi's effective reserve", async () => {
+	const h = harness({ contextWindow: 200_000 }); try {
+		await h.start();
+		h.setPercent(83); await h.emit("turn_end", { outcome: "completed" });
+		assert.equal(h.notes.length, 0, "83% is below the 83.6% threshold");
+		h.setPercent(84); await h.emit("turn_end", { outcome: "completed" });
+		assert.deepEqual(h.notes, ["Context usage is at 84% of the 200,000-token window (warning at 84%; Pi auto-compacts at 92%). Run /compact now to choose when it happens."]);
+	} finally { h.retire(); }
+	const reserved = harness({ contextWindow: 200_000, reserveTokens: 40_000 }); try {
+		await reserved.start();
+		reserved.setPercent(71); await reserved.emit("turn_end", { outcome: "completed" });
+		reserved.setPercent(72); await reserved.emit("turn_end", { outcome: "completed" });
+		assert.equal(reserved.notes.length, 1, "a larger configured reserve moves the warning earlier");
+		assert.match(reserved.notes[0]!, /Pi auto-compacts at 80%/);
+	} finally { reserved.retire(); }
+	const disabled = harness({ contextWindow: 200_000, compactionEnabled: false }); try {
+		await disabled.start();
+		disabled.setPercent(94); await disabled.emit("turn_end", { outcome: "completed" });
+		disabled.setPercent(95); await disabled.emit("turn_end", { outcome: "completed" });
+		assert.equal(disabled.notes.length, 1, "without auto-compaction the warning keeps the 95% cap");
+		assert.doesNotMatch(disabled.notes[0]!, /auto-compacts/);
+	} finally { disabled.retire(); }
+});
+
+test("switching from a 500k to a 200k model at 60% warns once that the context no longer fits", async () => {
+	const h = harness({ contextWindow: 500_000, percent: 60 }); try {
+		await h.start(); await h.emit("turn_end", { outcome: "completed" });
+		assert.equal(h.notes.length, 0, "60% of 500k is well below the threshold");
+		// 300k tokens in a 200k window: Pi reports 150% after the switch.
+		h.setContextWindow(200_000); h.setPercent(150); await h.emit("model_select", {});
+		assert.equal(h.notes.length, 1);
+		assert.match(h.notes[0]!, /^Context usage is at 150% of the 200,000-token window: it no longer fits this model, so your next message will be held\..*switch back to the previous model, run \/compact, then switch again\.$/);
+		await h.emit("turn_end", { outcome: "completed" });
+		assert.equal(h.notes.length, 1, "the same episode does not repeat");
+	} finally { h.retire(); }
+	const high = harness({ percent: 96 }); try {
+		await high.start(); await high.emit("turn_end", { outcome: "completed" });
+		high.setContextWindow(200_000); high.setPercent(500); await high.emit("model_select", {});
+		assert.equal(high.notes.length, 2, "an episode already warned at 95% still escalates once when the context stops fitting");
+	} finally { high.retire(); }
 });
 
 test("subagent validation, highwater beyond cap, foreign/future/history sources silent", async () => {

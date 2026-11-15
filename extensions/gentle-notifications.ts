@@ -1,5 +1,5 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { CONTEXT_HIGH_PERCENT, ContextHighLatch } from "../lib/context-threshold.ts";
+import { getAgentDir, SettingsManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { ContextHighLatch, DEFAULT_AUTO_COMPACTION, contextHighNotice, contextHighPercent, type AutoCompactionSettings } from "../lib/context-threshold.ts";
 import { MainNotificationRun, NOTIFICATION_ATTENTION_EVENT, NOTIFICATION_SOURCE_EVENT, isNotificationSourceEvent } from "../lib/notification-events.ts";
 import { claimNotificationOwner, type NotificationServiceDependencies } from "../lib/notification-service.ts";
 import { resolveVisualSettings } from "../lib/visual-customization-policy.ts";
@@ -12,6 +12,20 @@ import { resolveVisualSettings } from "../lib/visual-customization-policy.ts";
 export interface NotificationExtensionDependencies extends NotificationServiceDependencies {
 	/** Reads the visual context-warning preference; defaults to the visual policy store. */
 	visualNotice?: () => boolean;
+	/** Pi's effective auto-compaction settings for the active model; defaults to Pi's settings files. */
+	autoCompaction?: (ctx: ExtensionContext) => AutoCompactionSettings;
+}
+
+/** Reads Pi's resolved compaction settings (global, project and per-model overrides); Pi's defaults on any failure. */
+function settingsAutoCompaction(): (ctx: ExtensionContext) => AutoCompactionSettings {
+	let cached: { cwd: string; settings: SettingsManager } | undefined;
+	return (ctx) => {
+		try {
+			if (cached?.cwd !== ctx.cwd) cached = { cwd: ctx.cwd, settings: SettingsManager.create(ctx.cwd, getAgentDir()) };
+			const model = ctx.model ? { provider: ctx.model.provider, id: ctx.model.id } : undefined;
+			return { enabled: cached.settings.getCompactionEnabled(), reserveTokens: cached.settings.getCompactionReserveTokens(model) };
+		} catch { return DEFAULT_AUTO_COMPACTION; }
+	};
 }
 
 /** Default directory loader is the sole audio owner; customize will retrieve its shared facade. */
@@ -25,19 +39,23 @@ export function createNotificationExtension(pi: ExtensionAPI, deps: Notification
 	const main = new MainNotificationRun(owner.now);
 	const contextHigh = new ContextHighLatch();
 	const visualNotice = deps.visualNotice ?? (() => resolveVisualSettings().settings.visibility.contextWarning);
+	const autoCompaction = deps.autoCompaction ?? settingsAutoCompaction();
 	let runId: string | undefined; let sessionId: string | undefined; let attachedAt = 0;
 	let contextRunId: string | undefined; let contextSequence = 0;
 	const valid = (ctx: ExtensionContext) => owner.allowed(ctx) && ctx.sessionManager.getSessionId() === sessionId;
-	/** One sound and one optional visual notice per high episode; the latch owns rearming. */
+	/** One sound and one optional visual notice per high episode (plus one when the context stops fitting); the latch owns rearming. */
 	const evaluateContextHigh = (ctx: ExtensionContext): void => {
 		if (!valid(ctx) || !sessionId || !contextRunId) return;
-		const reading = ctx.getContextUsage?.()?.percent ?? null;
-		if (!contextHigh.observe(reading)) return;
+		const usage = ctx.getContextUsage?.();
+		const reading = usage?.percent ?? null;
+		// An unknown reading (right after compaction) changes nothing: the latch keeps its episode.
+		if (typeof reading !== "number") return;
+		const compaction = autoCompaction(ctx);
+		if (!contextHigh.observe(reading, contextHighPercent(usage?.contextWindow, compaction))) return;
 		owner.enqueue({ sessionId, runId: contextRunId, sequence: ++contextSequence,
 			event: "context.high", occurredAt: owner.now() });
 		if (!visualNotice()) return;
-		const percent = reading ?? CONTEXT_HIGH_PERCENT;
-		try { ctx.ui.notify(`Context usage is at ${Math.round(percent)}% (\u2265 ${CONTEXT_HIGH_PERCENT}%); consider compacting before the next turn.`, "warning"); }
+		try { ctx.ui.notify(contextHighNotice(reading, usage?.contextWindow, compaction), "warning"); }
 		catch { /* A local visual diagnostic cannot fail a run. */ }
 	};
 	const remember = (off: unknown) => { if (typeof off === "function") nativeOff.push(off as () => void); };
