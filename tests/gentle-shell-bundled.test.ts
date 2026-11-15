@@ -1182,6 +1182,12 @@ test("native startup notice discovers a newer Shell-managed companion without in
 	assert.equal(fixture.npmCalls().some((args) => args.includes("install")), false);
 });
 
+// The development range admits Pi 1.4.0 and 1.5.x, whose `update --extensions` report differs:
+// 1.4.0 prints "Updated packages"; 1.5.x prints "Updated N package(s):" and one
+// "source from -> to" line per updated package.
+const COMPANION_UPDATED = /^Updated 1 package:\n {2}npm:gentle-engram 0\.4\.2 -> 0\.5\.0$|Updated packages/m;
+const ANY_PACKAGES_UPDATED = /Updated \d+ packages?:|Updated packages/;
+
 test("extension update migrates the old managed companion and propagates failure before succeeding", { skip: posixHost }, (t) => {
 	const fixture = nativeCompanionFixture(t);
 	const other = "npm:other-extension@2.0.0";
@@ -1197,12 +1203,12 @@ test("extension update migrates the old managed companion and propagates failure
 	const failed = fixture.run(["update", "--extensions"], { FIXTURE_PACKAGE_FAIL: "1" });
 	assert.equal(failed.status, 1);
 	assert.match(failed.stderr, /fixture package install failed|exited with code 7/);
-	assert.doesNotMatch(failed.stdout, /Updated packages/);
+	assert.doesNotMatch(failed.stdout, ANY_PACKAGES_UPDATED);
 	assert.equal(readFileSync(fixture.metadata, "utf8"), before);
 	assert.deepEqual(JSON.parse(readFileSync(fixture.settings, "utf8")).packages, ["npm:gentle-engram", other]);
 	const updated = fixture.run(["update", "--extensions"]);
 	assert.equal(updated.status, 0, updated.stderr);
-	assert.match(updated.stdout, /Updated packages/);
+	assert.match(updated.stdout, COMPANION_UPDATED);
 	assert.equal(updated.stderr, "");
 	assert.equal(JSON.parse(readFileSync(fixture.metadata, "utf8")).version, "0.5.0");
 	assert.deepEqual(JSON.parse(readFileSync(fixture.settings, "utf8")).packages, ["npm:gentle-engram", other]);
