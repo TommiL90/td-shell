@@ -1,5 +1,5 @@
 import { brandCommand, brandId, isBrandId, ENV_AGENTS_CHILD, BRAND_DISPLAY_NAME } from "../lib/brand.ts";
-import { emptyFallbacksFile, fallbacksFilePath, followProfileRename, readFallbacksFile, setChain, writeFallbacksFile, type FallbackStep } from "../lib/model-fallback-store.ts";
+import { emptyFallbacksFile, fallbacksFilePath, followProfileDuplicate, followProfileRename, MAX_CHAIN_LENGTH, readFallbacksFile, setChain, writeFallbacksFile, type FallbackStep } from "../lib/model-fallback-store.ts";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { PROFILE_TIER_EVENT, supportsOpenAIFast } from "../lib/openai-fast-tier.ts";
 import { isDeepStrictEqual } from "node:util";
@@ -1349,12 +1349,11 @@ const HERDR_BLOCKER_LABEL = {
 	CHOICE: "Choice awaiting input",
 	GUARDED_CONFIRMATION: "Guarded command confirmation",
 	QUESTIONNAIRE: "Questionnaire awaiting input",
-	REVIEW_AUTHORIZATION: "Review authorization awaiting input",
 } as const;
 
 type HerdrBlockerLabel = (typeof HERDR_BLOCKER_LABEL)[keyof typeof HERDR_BLOCKER_LABEL];
 
-type HerdrBlockerSource = "guarded-confirmation" | "review-authorization";
+type HerdrBlockerSource = "guarded-confirmation";
 
 type HerdrConfirmationLifecycle = {
 	begin(source?: HerdrBlockerSource): void;
@@ -1362,7 +1361,7 @@ type HerdrConfirmationLifecycle = {
 };
 
 function createHerdrConfirmationLifecycle(events: ExtensionAPI["events"]): HerdrConfirmationLifecycle {
-	const pending: Record<HerdrBlockerSource, number> = { "guarded-confirmation": 0, "review-authorization": 0 };
+	const pending: Record<HerdrBlockerSource, number> = { "guarded-confirmation": 0 };
 	let choiceActive = false;
 	let nativeQuestionnaireActive = false;
 	let legacyQuestionnaireActive = false;
@@ -1372,11 +1371,9 @@ function createHerdrConfirmationLifecycle(events: ExtensionAPI["events"]): Herdr
 			? HERDR_BLOCKER_LABEL.CHOICE
 			: nativeQuestionnaireActive || legacyQuestionnaireActive
 				? HERDR_BLOCKER_LABEL.QUESTIONNAIRE
-				: pending["review-authorization"] > 0
-					? HERDR_BLOCKER_LABEL.REVIEW_AUTHORIZATION
-					: pending["guarded-confirmation"] > 0
-						? HERDR_BLOCKER_LABEL.GUARDED_CONFIRMATION
-						: undefined;
+				: pending["guarded-confirmation"] > 0
+					? HERDR_BLOCKER_LABEL.GUARDED_CONFIRMATION
+					: undefined;
 		// Herdr bridges count active/inactive edges. Keep the first label until
 		// every source releases; relabel activations would leak a blocked count.
 		if ((nextLabel === undefined) === (emittedLabel === undefined)) return;
@@ -1414,42 +1411,6 @@ function createHerdrConfirmationLifecycle(events: ExtensionAPI["events"]): Herdr
 			emitEffectiveBlocker();
 		},
 	};
-}
-
-const HERDR_BLOCKING_UI_METHODS = new Set<PropertyKey>(["confirm", "select", "input", "editor", "custom"]);
-
-/**
- * Projects every human-facing dialog opened through this context's UI as one
- * Herdr blocker interval. Only `ui` is replaced; every other property reads the
- * original context so its liveness getters keep their own receiver.
- */
-function withHerdrBlockingUi<T extends ExtensionContext>(ctx: T, herdrLifecycle: HerdrConfirmationLifecycle, source: HerdrBlockerSource): T {
-	let wrappedUi: ExtensionContext["ui"] | undefined;
-	let wrappedTarget: ExtensionContext["ui"] | undefined;
-	return new Proxy(ctx, {
-		get(target, property) {
-			const value: unknown = Reflect.get(target, property, target);
-			if (property !== "ui" || value === null || typeof value !== "object") return value;
-			const ui = value as ExtensionContext["ui"];
-			if (wrappedUi !== undefined && wrappedTarget === ui) return wrappedUi;
-			wrappedTarget = ui;
-			wrappedUi = new Proxy(ui, {
-				get(uiTarget, uiProperty) {
-					const member = Reflect.get(uiTarget, uiProperty, uiTarget);
-					if (!HERDR_BLOCKING_UI_METHODS.has(uiProperty) || typeof member !== "function") return member;
-					return async (...args: unknown[]) => {
-						herdrLifecycle.begin(source);
-						try {
-							return await Reflect.apply(member, uiTarget, args);
-						} finally {
-							herdrLifecycle.settle(source);
-						}
-					};
-				},
-			});
-			return wrappedUi;
-		},
-	});
 }
 
 // gentle-shell#2172: YOLO waives reversible delivery, not only one bare push.
@@ -2904,7 +2865,7 @@ type RoutingTableAction =
 	| { type: "load"; name: string }
 	| { type: "custom"; target: string; config: AgentModelConfig }
 	| { type: "use-session"; name: string; config?: AgentModelConfig; orchestratorMode?: OrchestratorMode }
-	| { type: "apply-global"; name: string; config: AgentModelConfig }
+	| { type: "apply-global"; name: string; config: AgentModelConfig; orchestratorMode?: OrchestratorMode }
 	| { type: "save"; name: string; config: AgentModelConfig; orchestratorMode?: OrchestratorMode }
 	| { type: "create" }
 	| { type: "create-live" }
@@ -3363,6 +3324,10 @@ class RoutingTablePanel implements OverlayComponent {
 			return;
 		}
 		if (matchesKey(data, "f") || matchesKey(data, "a") || matchesKey(data, "return")) {
+			if (chain.length >= MAX_CHAIN_LENGTH) {
+				this.say(`${label}: at most ${MAX_CHAIN_LENGTH} fallbacks are allowed.`);
+				return;
+			}
 			this.pickingFallback = true;
 			this.overlay = "model";
 			this.query = "";
@@ -3401,7 +3366,8 @@ class RoutingTablePanel implements OverlayComponent {
 			lines.push(this.renderText(focused ? "▸ " : "  ", "accent") + this.renderText(text, focused ? "title" : "text"));
 		});
 		lines.push("");
-		lines.push(this.renderText(truncateToWidth("f add · e effort · shift+↑↓ move · x remove · esc back", content, "…"), "dim"));
+		const addHint = chain.length >= MAX_CHAIN_LENGTH ? `max ${MAX_CHAIN_LENGTH} fallbacks` : "f add";
+		lines.push(this.renderText(truncateToWidth(`${addHint} · e effort · shift+↑↓ move · x remove · esc back`, content, "…"), "dim"));
 		return { lines, width, top: 4, left: Math.max(0, Math.floor((inner - width) / 2)) };
 	}
 
@@ -3580,7 +3546,7 @@ class RoutingTablePanel implements OverlayComponent {
 				this.finish({ type: "use-session", name: this.profileName, config, orchestratorMode: this.modeDraft });
 				return;
 			case "default":
-				this.finish({ type: "apply-global", name: this.profileName, config });
+				this.finish({ type: "apply-global", name: this.profileName, config, orchestratorMode: this.modeDraft });
 				return;
 			case "save":
 				if (this.changeCount() === 0) {
@@ -5321,6 +5287,7 @@ async function runProfilesPanelAction(
 			try {
 				const next = duplicateProfile(file, result.name, name);
 				writeProfilesFileSync(path, next);
+				followProfileDuplicate(path, result.name, name);
 				report.status = `Profile "${result.name}" duplicated as "${name}".`;
 				report.selectedName = name;
 				return next;
@@ -5788,12 +5755,14 @@ async function openProfilesPanelLoop(
 					// Make default saves what you see, then runs the guarded global
 					// apply with its diff confirmation, pin honesty, and rollback.
 					const saved = differsFromStore(previous, result.config);
-					if (saved && !writeDraft(previous, result.config)) {
+					const modeChanged = result.orchestratorMode !== undefined
+						&& result.orchestratorMode !== readProfileWorkflow(file, previous).orchestratorMode;
+					if ((saved || modeChanged) && !writeDraft(previous, result.config, result.orchestratorMode)) {
 						draftOverride = result.config;
 						continue;
 					}
 					file = await step(() => runProfilesPanelAction(ctx, live, path, file, { type: "apply-global", name: previous, config: cloneModelConfig(result.config) }));
-					const prefix = saved ? `Saved "${previous}". ` : "";
+					const prefix = `${saved ? `Saved "${previous}". ` : ""}${modeChanged ? `"${previous}" now keeps its orchestrator in ${result.orchestratorMode} mode. ` : ""}`;
 					feedback = file.active === previous
 						? `${prefix}"${previous}" is the default for new sessions.`
 						: pinWinner() === previous
@@ -6402,7 +6371,16 @@ function createGentleAiExtensionForTesting(
 		// Every shell command is judged, with or without human input: a commit or push needs the human's confirmation here.
 		const enforcement = await evaluateTomidevCommandEnforcement(command, ctx.cwd, {
 			childSession: permissionEnvironment[ENV_AGENTS_CHILD] === "1",
-			confirm: ctx.hasUI ? (title, message) => ctx.ui.confirm(title, message) : undefined,
+			confirm: ctx.hasUI
+				? async (title, message) => {
+					herdrLifecycle.begin("guarded-confirmation");
+					try {
+						return (await ctx.ui.confirm(title, message)) === true;
+					} finally {
+						herdrLifecycle.settle("guarded-confirmation");
+					}
+				}
+				: undefined,
 		});
 		if (enforcement.block) return enforcement;
 		if (permissionEnvironment[ENV_AGENTS_CHILD] === "1") {
@@ -6478,7 +6456,7 @@ function createGentleAiExtensionForTesting(
 			if (modelConfig.status === "invalid") {
 				lines.push(`remedy: fix or remove ${modelConfig.path}`);
 			}
-			lines.push(...herdrSetupHint(process.env, {
+			lines.push(...herdrSetupHint(permissionEnvironment, {
 				interactive: ctx.mode === "tui" && ctx.hasUI,
 				isSocket: (path) => { try { return statSync(path).isSocket(); } catch { return false; } },
 			}));
@@ -6502,6 +6480,10 @@ function createGentleAiExtensionForTesting(
 				executable = resolveTelemetryTriggerBinary();
 			} catch (error) {
 				ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+				return;
+			}
+			if (!executable) {
+				ctx.ui.notify("Local telemetry is disabled in Tomidev Shell (no gentle-ai binary).", "info");
 				return;
 			}
 			let result: ExecFileResult;

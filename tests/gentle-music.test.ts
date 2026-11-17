@@ -17,6 +17,7 @@ import gentleMusicExtension, {
 	musicTuiArgs,
 	parseMusicArgs,
 	resolveGentleStream,
+	resolveShellBinary,
 	type BundledMusicPlayer,
 	type MusicSpawn,
 } from "../extensions/gentle-music.ts";
@@ -135,11 +136,15 @@ test("findOnPath finds executable files only, honoring PATHEXT on Windows", (t: 
 	assert.equal(findOnPath("uv", { Path: a, PATHEXT: ".COM;.EXE" }, "win32"), join(a, "uv.EXE"));
 });
 
-test("TUI arguments carry the session model and the mood as one argument", () => {
-	assert.deepEqual(musicTuiArgs({ model: { provider: "anthropic", id: "claude-sonnet-5-5" }, mood: "rainy \"lo-fi\" night; $HOME" }), ["--model", "anthropic/claude-sonnet-5-5", "--mood", "rainy \"lo-fi\" night; $HOME"]);
-	assert.deepEqual(musicTuiArgs({ model: { provider: "anthropic", id: "claude-sonnet-5-5" } }), ["--model", "anthropic/claude-sonnet-5-5"]);
+test("TUI arguments carry the launcher, the session model, and the mood as one argument", () => {
+	assert.deepEqual(musicTuiArgs({ model: { provider: "anthropic", id: "claude-sonnet-5-5" }, mood: "rainy \"lo-fi\" night; $HOME", shell: "/bin/td" }), ["--gentle-shell", "/bin/td", "--model", "anthropic/claude-sonnet-5-5", "--mood", "rainy \"lo-fi\" night; $HOME"]);
+	assert.deepEqual(musicTuiArgs({ model: { provider: "anthropic", id: "claude-sonnet-5-5" }, shell: "tomidev" }), ["--gentle-shell", "tomidev", "--model", "anthropic/claude-sonnet-5-5"]);
 	assert.deepEqual(musicTuiArgs({ model: undefined, mood: "calm" }), ["--mood", "calm"]);
 	assert.deepEqual(musicTuiArgs({ model: { provider: "", id: "x" } }), []);
+	assert.equal(resolveShellBinary(onPath({ tomidev: "/bin/tomidev", td: "/bin/td" })), "/bin/tomidev");
+	assert.equal(resolveShellBinary(onPath({ td: "/bin/td" })), "/bin/td");
+	assert.equal(resolveShellBinary(onPath({}), join("/repo", "bin", "tomidev.mjs")), join("/repo", "bin", "tomidev.mjs"));
+	assert.equal(resolveShellBinary(onPath({})), "tomidev");
 });
 
 test("only an exact single control word is a subcommand; anything else is a mood", () => {
@@ -201,10 +206,10 @@ test("the TUI gets the terminal, then Pi is restarted with a forced repaint", as
 	const { spawn, spawned } = fakeSpawn([{ code: 0 }], context.calls);
 	const { listeners, signals } = fakeSignals();
 	let sigintWhileRunning = 0;
-	gentleMusic(pi, { which: onPath({ "gentle-stream": "/bin/gentle-stream" }), spawn: (command, args, options) => { sigintWhileRunning = listeners.size; return spawn(command, args, options); }, signals });
+	gentleMusic(pi, { which: onPath({ "gentle-stream": "/bin/gentle-stream", td: "/bin/td" }), spawn: (command, args, options) => { sigintWhileRunning = listeners.size; return spawn(command, args, options); }, signals });
 	await commands.get(MUSIC_COMMAND_NAME)!.handler("rainy night", context.ctx);
-	assert.deepEqual(context.calls, ["stop", "spawn:--model anthropic/claude-sonnet-5-5 --mood rainy night", "start", "render:true"]);
-	assert.deepEqual(spawned[0], { command: "/bin/gentle-stream", args: ["--model", "anthropic/claude-sonnet-5-5", "--mood", "rainy night"], stdio: "inherit" });
+	assert.deepEqual(context.calls, ["stop", "spawn:--gentle-shell /bin/td --model anthropic/claude-sonnet-5-5 --mood rainy night", "start", "render:true"]);
+	assert.deepEqual(spawned[0], { command: "/bin/gentle-stream", args: ["--gentle-shell", "/bin/td", "--model", "anthropic/claude-sonnet-5-5", "--mood", "rainy night"], stdio: "inherit" });
 	assert.equal(sigintWhileRunning, 1, "Pi ignores Ctrl+C while the TUI runs");
 	assert.equal(listeners.size, 0, "the SIGINT guard is removed afterwards");
 	assert.deepEqual(context.notices, []);
@@ -217,7 +222,7 @@ test("the uvx fallback runs gentle-stream from the published spec", async () => 
 	const { spawn, spawned } = fakeSpawn([{ code: 0 }], context.calls);
 	gentleMusic(pi, { which: onPath({ uvx: "/bin/uvx" }), spawn, signals: fakeSignals().signals });
 	await commands.get(MUSIC_COMMAND_NAME)!.handler("", context.ctx);
-	assert.deepEqual(spawned[0]!.args, ["--from", GENTLE_STREAM_SPEC, "gentle-stream"]);
+	assert.deepEqual(spawned[0]!.args, ["--from", GENTLE_STREAM_SPEC, "gentle-stream", "--gentle-shell", "tomidev"]);
 });
 
 test("Pi is restored and the failure reported when the TUI exits non-zero or cannot start", async () => {
@@ -414,7 +419,7 @@ test("accepting the offer installs the player with progress, then starts the mus
 	assert.match(context.notices[0]![0], /Downloading uv/);
 	assert.match(context.notices[1]![0], /installed/i);
 	assert.equal(spawned[0]!.command, "/prefix/music/bin/gentle-stream");
-	assert.deepEqual(spawned[0]!.args, ["--model", "anthropic/claude-sonnet-5-5", "--mood", "calm"]);
+	assert.deepEqual(spawned[0]!.args, ["--gentle-shell", "tomidev", "--model", "anthropic/claude-sonnet-5-5", "--mood", "calm"]);
 });
 
 test("on Windows /td:music explains it is not available yet and never offers, installs or runs anything", async () => {
@@ -457,7 +462,7 @@ test("an installed prefix player is used without asking; PATH gentle-stream stil
 		await commands.get(MUSIC_COMMAND_NAME)!.handler("", context.ctx);
 		assert.deepEqual(asked, []);
 		assert.equal(spawned[0]!.command, expected);
-		assert.deepEqual(spawned[0]!.args, ["--model", "anthropic/claude-sonnet-5-5"]);
+		assert.deepEqual(spawned[0]!.args, ["--gentle-shell", "tomidev", "--model", "anthropic/claude-sonnet-5-5"]);
 	}
 	assert.deepEqual(resolveGentleStream(onPath({ uv: "/bin/uv" }), "/prefix/music/bin/gentle-stream"), { command: "/prefix/music/bin/gentle-stream", prefix: [] });
 });

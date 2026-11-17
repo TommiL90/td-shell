@@ -720,7 +720,7 @@ export function provisionedEntry(config: RawLauncherConfig, homeDir: string): Pr
 
 // Bump when the launcher-owned setup plan changes. Legacy gentleAi records
 // count as stale, without losing the ownership evidence they carry.
-export const SETUP_VERSION = 3;
+export const SETUP_VERSION = 4;
 
 export function needsProvisioning(config: RawLauncherConfig, homeDir: string, setupVersion: number, gentlePiVersion: string): boolean {
 	const entry = provisionedEntry(config, homeDir);
@@ -925,6 +925,46 @@ export function missingSetupCompanions(settingsText: string | undefined): string
 		const source = entrySource(entry);
 		return source !== undefined && packageSourceKind(source) === "npm" && npmPackageName(source) === npmPackageName(candidate);
 	}));
+}
+
+/** Launcher-owned global MCP entries merged into the agent home on setup. */
+export const SETUP_DEFAULT_MCP_SERVERS = {
+	context7: {
+		command: "npx",
+		args: ["-y", "@upstash/context7-mcp@latest"],
+		exposure: "direct",
+	},
+} as const;
+
+export function planSetupDefaultMcpServers(mcpText: string | undefined): { text: string; added: string[] } | undefined {
+	let mcpServers: Record<string, unknown>;
+	if (mcpText === undefined) {
+		mcpServers = {};
+	} else {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(mcpText);
+		} catch {
+			return undefined;
+		}
+		if (typeof parsed !== "object" || parsed === null) return undefined;
+		const servers = (parsed as Record<string, unknown>).mcpServers;
+		if (servers === undefined) {
+			mcpServers = {};
+		} else if (typeof servers !== "object" || servers === null || Array.isArray(servers)) {
+			return undefined;
+		} else {
+			mcpServers = { ...(servers as Record<string, unknown>) };
+		}
+	}
+	const added: string[] = [];
+	for (const [name, entry] of Object.entries(SETUP_DEFAULT_MCP_SERVERS)) {
+		if (name in mcpServers) continue;
+		mcpServers[name] = { ...entry };
+		added.push(name);
+	}
+	if (added.length === 0) return undefined;
+	return { text: `${JSON.stringify({ mcpServers }, null, 2)}\n`, added };
 }
 
 // rpiv conflicts with our ask_user_question. gentle-pi is handled separately

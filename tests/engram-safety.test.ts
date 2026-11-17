@@ -246,11 +246,97 @@ test("the header is a newer-schema tripwire against the verified bundled schema,
 	assert.equal(shell.bundledEngramSchema("3.3.2"), 1);
 	assert.equal(shell.bundledEngramSchema("3.4.0"), 1);
 	assert.equal(shell.bundledEngramSchema("3.5.2"), 1);
+	assert.equal(shell.bundledEngramSchema("3.7.0"), 1);
+	assert.equal(shell.bundledEngramSchema("3.7.2"), 1);
 	assert.equal(shell.bundledEngramSchema("3.3.3"), undefined);
 	for (const userVersion of [0, 1]) assert.equal(shell.engramHeaderAllows(userVersion, 1), true, String(userVersion));
 	assert.equal(shell.engramHeaderAllows(2, 1), false);
 	assert.equal(shell.engramHeaderAllows(undefined, 1), false);
 	assert.equal(shell.engramHeaderAllows(0, undefined), false);
+});
+
+test("cores with the daemon lifecycle launch through run -d, older ones keep the detached serve", () => {
+	assert.equal(shell.engramSupportsDaemonLifecycle("3.7.0"), true);
+	assert.equal(shell.engramSupportsDaemonLifecycle("v3.7.2"), true);
+	assert.equal(shell.engramSupportsDaemonLifecycle("4.0.0"), true);
+	assert.equal(shell.engramSupportsDaemonLifecycle("3.6.9"), false);
+	assert.equal(shell.engramSupportsDaemonLifecycle("3.5.2"), false);
+	assert.equal(shell.engramSupportsDaemonLifecycle("junk"), false);
+	assert.equal(shell.engramSupportsDaemonLifecycle(undefined), false);
+	assert.deepEqual(shell.engramSpawnArgs("3.7.2"), ["run", "-d"]);
+	assert.deepEqual(shell.engramSpawnArgs("3.6.9"), ["serve"]);
+});
+
+test("the compatibility comparator keeps its old semantics across the refactor", () => {
+	assert.match(shell.engramOutdatedServerNotice("3.3.9"), /3\.3\.9/);
+});
+
+const CONTRACT_352 = "4bf32703e111162b24073d090bec1c15c9120708587000bf595a07264e768672";
+const CONTRACT_370 = "0af9af176928e98562ab1396d3196efe582dd5d1c5d2c5f8f546ab4ed609810f";
+const CONTRACT_372 = "0af9af176928e98562ab1396d3196efe582dd5d1c5d2c5f8f546ab4ed609810f";
+const RUNTIME_CONTRACT = { contract_id: "engram.pi-http-runtime/v1", revision: 1, digest: CONTRACT_372 };
+
+test("the bundled core contract table holds exactly the three verified release digests", () => {
+	assert.deepEqual([shell.bundledEngramContract("3.5.2"), shell.bundledEngramContract("3.7.0"), shell.bundledEngramContract("3.7.2")], [CONTRACT_352, CONTRACT_370, CONTRACT_372]);
+	for (const version of ["3.3.2", "3.4.0", "3.6.9", "9.9.9", ""]) assert.equal(shell.bundledEngramContract(version), undefined, version);
+	const source = readFileSync(join(repository, "lib", "gentle-shell-bundled.ts"), "utf8");
+	assert.match(source, /GET \/runtime-contract/);
+});
+
+test("the runtime contract parser accepts only the exact contract id, an integer revision and a lowercase 64-hex digest", () => {
+	assert.deepEqual(shell.parseEngramRuntimeContract(RUNTIME_CONTRACT), RUNTIME_CONTRACT);
+	assert.deepEqual(shell.parseEngramRuntimeContract({ ...RUNTIME_CONTRACT, revision: 41 }), { ...RUNTIME_CONTRACT, revision: 41 });
+	assert.deepEqual(shell.parseEngramRuntimeContract({ ...RUNTIME_CONTRACT, extra: "kept" }), RUNTIME_CONTRACT);
+	for (const change of [{ contract_id: "engram.pi-http-runtime/v2" }, { contract_id: 1 }, { contract_id: undefined }, { revision: "1" }, { revision: 1.5 },
+		{ revision: null }, { revision: undefined }, { digest: CONTRACT_372.toUpperCase() }, { digest: "0af9af" }, { digest: 42 }, { digest: undefined },
+		{ digest: `${CONTRACT_372}0` }]) {
+		assert.equal(shell.parseEngramRuntimeContract({ ...RUNTIME_CONTRACT, ...change }), undefined, JSON.stringify(change));
+	}
+	for (const junk of [undefined, null, "text", 42, [], {}, ["x"], new Date(0)]) {
+		assert.equal(shell.parseEngramRuntimeContract(junk), undefined, String(junk));
+	}
+});
+
+test("the mismatch notice is loud only when both digests are known and differ", () => {
+	const notice = shell.engramContractMismatchNotice(CONTRACT_372, "3.5.2");
+	assert.match(notice!, new RegExp(CONTRACT_372));
+	assert.match(notice!, /3\.5\.2/);
+	assert.match(notice!, new RegExp(CONTRACT_352));
+	assert.match(notice!, /memory may be unavailable until the pair matches/);
+	assert.match(notice!, /new Tomidev Shell release/);
+	assert.match(notice!, /update the companion/);
+	assert.equal(shell.engramContractMismatchNotice(CONTRACT_352, "3.5.2"), undefined);
+	assert.equal(shell.engramContractMismatchNotice(undefined, "3.5.2"), undefined);
+	assert.equal(shell.engramContractMismatchNotice("0af9af", "3.5.2"), undefined);
+	assert.equal(shell.engramContractMismatchNotice(CONTRACT_372, "9.9.9"), undefined);
+	assert.match(shell.engramContractMismatchNotice(CONTRACT_352, "3.7.2", CONTRACT_372)!, new RegExp(CONTRACT_372));
+	const live = shell.engramContractMismatchNotice(CONTRACT_372, "3.7.2", CONTRACT_352, "the running Engram server")!;
+	assert.match(live, /the running Engram server answers/);
+	assert.doesNotMatch(live, /Engram core 3\.7\.2 answers/);
+	assert.equal(shell.engramContractMismatchNotice(CONTRACT_352, "9.9.9", CONTRACT_352), undefined);
+	assert.doesNotMatch(notice!, /memory disabled|disabled:/i);
+});
+
+test("the live contract probe reads only /runtime-contract and answers the parsed digest or undefined", async (t) => {
+	const seen: string[] = [];
+	const port = await listen(t, (path, response) => { seen.push(path); json(response, 200, RUNTIME_CONTRACT); });
+	assert.equal(await shell.probeEngramRuntimeContract({ port }), CONTRACT_372);
+	assert.deepEqual(seen, ["/runtime-contract"]);
+	for (const [status, body] of [[404, { error: "not found" }], [500, {}], [200, "{"],
+		[200, { contract_id: "engram.pi-http-runtime/v2", revision: 1, digest: CONTRACT_372 }]] as Array<[number, unknown]>) {
+		const broken = await listen(t, (path, response) => path === "/runtime-contract" ? json(response, status, body) : json(response, 404, {}));
+		assert.equal(await shell.probeEngramRuntimeContract({ port: broken, timeoutMs: 500 }), undefined, `${status} ${JSON.stringify(body)}`);
+	}
+});
+
+test("the launcher wires daemon launch and the warn-only contract gate into companion verification and the ready shared server", () => {
+	const launcher = readFileSync(join(repository, "bin", "tomidev.mjs"), "utf8");
+	assert.match(launcher, /engramSupportsDaemonLifecycle\(engramPinVersion\)/);
+	assert.match(launcher, /async function startEngramDaemon[\s\S]{0,400}spawn\(core,\s*\["run",\s*"-d"\]/);
+	assert.match(launcher, /async function ensureEngramCompanion[\s\S]{0,300}warnEngramContractMismatch\(home\);/);
+	assert.match(launcher, /function warnEngramContractMismatch\([\s\S]{0,600}runtime-contract\.json/);
+	assert.match(launcher, /if \(bundledMemory\.policy === "allow"\) await warnLiveEngramContractMismatch\(home\);/);
+	assert.match(launcher, /function warnLiveEngramContractMismatch\([\s\S]{0,600}probeEngramRuntimeContract\(\)/);
 });
 
 function listen(t: TestContext, handler: (path: string, response: import("node:http").ServerResponse) => void): Promise<number> {

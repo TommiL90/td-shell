@@ -1,14 +1,70 @@
-# tomidev-shell — fork notes
+# tomidev-shell — project notes
 
-Personal fork of [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell)
-(MIT; keep the original `LICENSE` and copyright notice). Forked from `main` at
-`d17c6f98c` (directly after the `v4.7.0` release commit `8e11f0e`). Remote `upstream` is fetch-only (push disabled).
-No GitHub fork/remote of our own exists yet.
+Independent project. It began as a fork of
+[gentle-shell](https://github.com/Gentleman-Programming/gentle-shell) (MIT; the original
+`LICENSE` and copyright notice stay) at `d17c6f98c`, directly after that project's `v4.7.0`
+release commit `8e11f0e`. It is maintained at `origin`
+(`git@github.com:TommiL90/td-shell.git`). `upstream` is fetch-only
+(`remote.upstream.pushurl = DISABLED`) and exists to read new commits, not to merge from.
+
+Since 2026-11-16 it is no longer tracking upstream; see "Status: independent project".
 
 ## Goal
 
 Adapt gentle-shell's Pi infrastructure (runtime enforcement, subagents, Engram
 integration) to run **my own harness** instead of ODD/RDD. For personal use only.
+
+## Status: independent project (decided 2026-11-16)
+
+`tomidev` is not a branch waiting to be merged back. It is its own project;
+`gentle-shell` is a **source of ideas**, not a parent to sync with.
+
+User: "lo que quiero es que sea un proyecto diferente, solo ir viendo que conviente
+portar de las nuevas cosas que vayan saliendo de gs".
+
+Consequences, all binding:
+
+1. **No upstream merges.** No `git merge upstream/main`, no rebase onto it, no
+   periodic "integrate 4.8 batch N" sweeps. History already shows the cost: 16 batches
+   for one release, 133 of 223 shared TypeScript files diverged.
+2. **Porting is per commit and opt-in.** A gentle-shell change is evaluated on its own
+   merit — does it fix a defect this project has, or add a capability this project
+   wants? — and only then adapted. Skipping a change is a valid answer and needs no
+   justification.
+3. **Upstream's structure does not decide ours.** If upstream reorganizes a module or
+   introduces a subsystem (Desktop RPC, native review, chains), Tomidev does not follow
+   just for symmetry. Absent surfaces stay absent until there is a reason to add them.
+4. **Attribution stays.** MIT license and copyright notice are preserved; the README
+   keeps the "forked from gentle-shell" credit. Independence is not a rebrand.
+5. **`upstream` stays fetch-only.** It exists to read new commits, never to push or merge
+   into. `remote.upstream.pushurl` remains `DISABLED`.
+
+### The porting loop
+
+The question is never "what did we miss", it is "does this commit earn its cost here".
+Run the triage tool, then decide per commit:
+
+```
+node scripts/upstream-triage.mjs          # default: upstream/main vs HEAD
+node scripts/upstream-triage.mjs <ref> <base>
+```
+
+It prints four buckets and nothing else — it never edits the worktree:
+
+| Bucket | Meaning | Action |
+|---|---|---|
+| `clean` | patch applies and every module it adds resolves here | Port verbatim if the fix is wanted, then port its test |
+| `adapt` | content diverged, or it adds modules wired to files this project deleted | Read the diff, port the intent by hand, write the RED test first |
+| `applied` | patch reverses cleanly | Nothing; the change is already here |
+| `unportable` | edits files this project deleted | Only reconsider if the deleted surface is wanted back |
+
+A port is done when the behavior is proven here: its test passes under our runner,
+`pnpm test` and `pnpm typecheck` stay green, and no shared code the change touched
+regressed. A commit that only adds upstream documentation or upstream release chores
+is not ported.
+
+Baseline as of 2026-11-16: 260 upstream-only non-merge commits — 177 edit removed
+surfaces, 5 are already applied, 8 apply cleanly and 70 need adaptation.
 
 ## Design principles (decided 2026-11-07)
 
@@ -61,7 +117,9 @@ Keep `gentle-engram` for memory (separate package; confirm it works without gent
 - Read Pi docs: extensions, packages, subagents, `.pi/APPEND_SYSTEM.md`.
 - Map which gentle-shell modules to keep, strip, or replace (it is large:
   `extensions/gentle-ai.ts` alone is 12k+ lines).
-- Decide upstream-sync strategy (rebase vs. periodic cherry-pick).
+- Upstream-sync strategy: **decided 2026-11-16** — no merges or rebases; per-commit
+  opt-in porting through `scripts/upstream-triage.mjs`. See "Status: independent
+  project".
 
 ## Strategy (decided 2026-11-08)
 

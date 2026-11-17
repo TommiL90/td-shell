@@ -412,6 +412,21 @@ test("/td:telemetry rejects an unknown sub-action without calling the binary", a
 	assert.equal(notifications[0].severity, "warning");
 });
 
+test("/td:telemetry reports disabled cleanly without spawning when no binary is configured", async () => {
+	const { adapter, requests } = fakeAdapter({ stdout: "{}", stderr: "", exitCode: 0, signal: null, timedOut: false, outputLimitExceeded: false });
+	const { commands } = buildExtensionHarness({
+		resolveTelemetryTriggerBinary: undefined,
+		telemetryExecFileAdapter: adapter,
+	});
+	const command = commands.get("td:telemetry");
+	assert.ok(command, "td:telemetry must be registered");
+	const notifications: Array<{ message: string; severity: string }> = [];
+	await command!.handler("", fakeContext(notifications));
+
+	assert.equal(requests.length, 0);
+	assert.deepEqual(notifications, [{ message: "Local telemetry is disabled in Tomidev Shell (no gentle-ai binary).", severity: "info" }]);
+});
+
 // S9: this package running from a bundled install (the testing overlay stands
 // in for its location; the detection itself is tested with real installs in
 // gentle-ai-binary-isolation.test.ts) and the launcher's TOMIDEV_PREFIX.

@@ -43,6 +43,7 @@ import {
 	legacyHomeMigrationApplies,
 	SETUP_VERSION,
 	missingSetupCompanions,
+	planSetupDefaultMcpServers,
 	missingPiMessage,
 	needsProvisioning,
 	otherPackageInjections,
@@ -72,7 +73,9 @@ import {
 	ENGRAM_RECOVERY_NOTICE,
 	ENGRAM_START_FAILED_NOTICE,
 	TOMIDEV_SHELL_CONFIG_HOME_ENV,
+	engramContractMismatchNotice,
 	engramProbeAllowed,
+	engramSupportsDaemonLifecycle,
 	sharedEngramEnv,
 	piVersionOrHelpRequested,
 	probeEngramEndpoint,
@@ -85,6 +88,8 @@ import {
 	bundledUpdatePlan,
 	nodeBundledFs,
 	parseBundledUpgradeArgs,
+	parseEngramRuntimeContract,
+	probeEngramRuntimeContract,
 	resolveBundledInstall,
 	withBundledNpmCommand,
 	withoutMissingBundledNpmCommand,
@@ -227,23 +232,37 @@ async function classifyBundledMemory() {
 }
 
 // Like other agents' hooks, Shell starts the shared server when nothing
-// listens: the verified core's plain `serve` on Engram's own default port and
-// data directory, detached so it outlives Pi. Its environment drops the user's
-// Engram settings and GitHub tokens and skips the update check. Ready means the
-// same /compatibility contract any reused server must answer, so a concurrent
-// launch that wins the bind converges too: after the child exits, polling
-// continues for a short grace within the overall bound.
+// listens. Cores with the daemon lifecycle (>= 3.7.0) become a first-class
+// daemon through `engram run -d`, so the standard engram verbs manage them;
+// anything else (older cores, a failed daemon handoff) keeps the legacy
+// detached plain `serve` on Engram's own default port and data directory, so it
+// outlives Pi. Both paths' environment drops the user's Engram settings and
+// GitHub tokens and skips the update check. Ready means the same
+// /compatibility contract any reused server must answer, and a concurrent
+// launch that wins the bind converges through it within the overall bounds.
 const ENGRAM_START_TIMEOUT_MS = 10000;
 const ENGRAM_START_EXIT_GRACE_MS = 2000;
+// `engram run -d` itself waits up to 15 s for its daemon's readiness before the
+// wrapper exits (engram cmd/engram/run.go), so the daemon wrapper await can run
+// slightly longer than the serve-only start budget.
+const ENGRAM_DAEMON_START_TIMEOUT_MS = 16000;
 
 async function startSharedEngram() {
 	const failed = { policy: "disabled", notice: ENGRAM_START_FAILED_NOTICE };
 	const core = verifiedBundledCore();
 	if (core === undefined) return failed;
+	const env = sharedEngramEnv(process.env);
+	// Cores with the daemon lifecycle (>= 3.7.0) start through `engram run -d`:
+	// the pidfile it keeps is what `engram ps/stop/logs/restart` manage, so the
+	// shared server becomes a first-class daemon (engram#2346). Anything short of
+	// a compatible running server falls back to the legacy detached serve below,
+	// which is the only option an older core would have had anyway.
+	if (engramSupportsDaemonLifecycle(engramPinVersion) && (await startEngramDaemon(core, env))) {
+		return { policy: "allow", url: ENGRAM_DEFAULT_URL };
+	}
 	let deadline = Date.now() + ENGRAM_START_TIMEOUT_MS;
 	const exited = () => { deadline = Math.min(deadline, Date.now() + ENGRAM_START_EXIT_GRACE_MS); };
 	try {
-		const env = sharedEngramEnv(process.env);
 		const child = spawn(core, ["serve"], { cwd: homedir(), env, detached: true, stdio: "ignore", windowsHide: true });
 		child.once("error", exited);
 		child.once("exit", exited);
@@ -257,6 +276,33 @@ async function startSharedEngram() {
 		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 	return failed;
+}
+
+// Runs `engram run -d` to completion and reports whether a compatible server is
+// listening: the wrapper exits 0 after the daemon reported readiness and exits
+// non-zero on failure; a concurrent launch that wins the bind converges through
+// the same probed contract as serve. Spawn errors and a wrapper that never ends
+// are cut off at the start budget. Bounded either way.
+async function startEngramDaemon(core, env) {
+	try {
+		const child = spawn(core, ["run", "-d"], { cwd: homedir(), env, stdio: "ignore", windowsHide: true });
+		await Promise.race([
+			new Promise((resolve, reject) => {
+				child.once("error", reject);
+				child.once("exit", (status) => resolve(typeof status === "number" ? status : -1));
+			}),
+			new Promise((_, reject) => setTimeout(() => reject(new Error("engram run -d start budget exceeded")), ENGRAM_DAEMON_START_TIMEOUT_MS)),
+		]);
+		const deadline = Date.now() + ENGRAM_START_EXIT_GRACE_MS;
+		while (Date.now() < deadline) {
+			const endpoint = await probeEngramEndpoint({ timeoutMs: 500 });
+			if (endpoint.kind === "listening" && endpoint.compatible) return true;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+	} catch {
+		// Spawn error or the wrapper did not finish in time; the caller falls back to serve.
+	}
+	return false;
 }
 
 const LEGACY_ENGRAM_COMPANION_SOURCE = "npm:gentle-engram@0.4.2";
@@ -320,10 +366,54 @@ async function migrateManagedEngramCompanion(home, homeHadContentBeforeBootstrap
 	}
 }
 
+// A stderr write that resolves once the bytes are handed to the stream. When
+// stderr is a pipe (a parent process, a test harness) Node writes
+// asynchronously, so an immediate process.exit() truncates the message. Anything
+// written right before the process exits must go through this.
+function writeStderrAndFlush(text) {
+	return new Promise((resolve) => { process.stderr.write(text, () => resolve()); });
+}
+
+// Companion-vs-core contract gate, warn only: a companion whose runtime
+// contract differs from the bundled core's is still installed and run, and the
+// mismatch is only announced loudly — never a failure, never an exit code
+// change, never a rewritten selection. A missing or malformed contract file is
+// not an error: without a parsed digest there is nothing to compare.
+function warnEngramContractMismatch(home) {
+	try {
+		const contract = parseEngramRuntimeContract(JSON.parse(readJsonIfExists(join(home.dir, "npm", "node_modules", "gentle-engram", "runtime-contract.json")) ?? "null"));
+		const notice = engramContractMismatchNotice(contract?.digest, engramPinVersion);
+		if (notice) process.stderr.write(`${LOG_PREFIX} ${notice}\n`);
+	} catch {
+		// Warn only: an unreadable contract file never blocks anything.
+	}
+}
+
+// At launch, after the shared server is ready: compare the digest the running
+// server answers on GET /runtime-contract with the companion's own contract
+// file, and warn loudly on a mismatch. Warn only: a probe failure, an
+// unparseable answer or a missing file never disables memory or changes the
+// exit code, and the selection is never rewritten.
+async function warnLiveEngramContractMismatch(home) {
+	try {
+		const companion = parseEngramRuntimeContract(JSON.parse(readJsonIfExists(join(home.dir, "npm", "node_modules", "gentle-engram", "runtime-contract.json")) ?? "null"));
+		if (companion === undefined) return;
+		const live = await probeEngramRuntimeContract();
+		// Without a well-formed live answer the core side is unknown: the gate is
+		// silent here, and the companion-vs-pinned check already warned above.
+		if (live === undefined) return;
+		const notice = engramContractMismatchNotice(companion.digest, engramPinVersion, live, "the running Engram server");
+		if (notice) process.stderr.write(`${LOG_PREFIX} ${notice}\n`);
+	} catch {
+		// Warn only: an unreadable contract file never blocks anything.
+	}
+}
+
 // Use Pi's install command, never an alternate extension loader. A user's
 // selected companion stays selected; missing or unverified capability is only
 // warned about, while the guard continues to protect unverified stores.
 async function ensureEngramCompanion(home, runtime, stdio, timeoutMs, homeHadContentBeforeBootstrap) {
+	warnEngramContractMismatch(home);
 	const metadata = join(home.dir, "npm", "node_modules", "gentle-engram", "package.json");
 	let packages;
 	try {
@@ -968,12 +1058,14 @@ async function runSetupFlow(home, runtime, { dryRun, stdio, timeoutMs, homeHadCo
 		if (bundledInstall) process.stderr.write(`${LOG_PREFIX} would ensure the verified bundled Engram core\n`);
 		for (const source of removals) process.stderr.write(`${LOG_PREFIX} would remove ${source} from ${home.dir}\n`);
 		for (const source of companions) process.stderr.write(`${LOG_PREFIX} would install ${source} into ${home.dir}\n`);
+		if (home.mode !== "link") ensureSetupDefaultMcpServers(home, true);
 		process.stderr.write(`${LOG_PREFIX} would record the setup version for an owned home\n`);
 		return { ok: true, exitCode: 0 };
 	}
 
+	const ownedHome = home.mode !== "link" && !homeIsForeign(home, provisionedEntry(readRawConfig(resolveConfigPath()), safeRealpath(home.dir)), homeHadContentBeforeBootstrap);
 	process.stderr.write(`${LOG_PREFIX} provisioning ${home.dir} with the companion packages\n`);
-	if (home.mode !== "link" && !homeIsForeign(home, provisionedEntry(readRawConfig(resolveConfigPath()), safeRealpath(home.dir)), homeHadContentBeforeBootstrap)) {
+	if (ownedHome) {
 		ensureBuiltinCodemodeExcluded(settingsPath);
 	}
 	if (bundledInstall) {
@@ -997,12 +1089,29 @@ async function runSetupFlow(home, runtime, { dryRun, stdio, timeoutMs, homeHadCo
 			}
 		}
 	}
+	if (ownedHome) ensureSetupDefaultMcpServers(home, dryRun);
 	warnDisabledMCP(home);
 	if (bundledInstall) {
 		const companion = await ensureEngramCompanion(home, runtime, stdio, timeoutMs, homeHadContentBeforeBootstrap);
 		if (!companion.ok) process.stderr.write(`${companion.message}\n`);
 	}
 	return { ok: true, exitCode: 0 };
+}
+
+function ensureSetupDefaultMcpServers(home, dryRun) {
+	const mcpPath = join(home.dir, "mcp.json");
+	const plan = planSetupDefaultMcpServers(readJsonIfExists(mcpPath));
+	if (plan === undefined) return;
+	if (dryRun) {
+		for (const name of plan.added) {
+			process.stderr.write(`${LOG_PREFIX} would add the default MCP server ${name} in ${mcpPath}\n`);
+		}
+		return;
+	}
+	writeFileAtomically(mcpPath, plan.text, { mode: 0o600 });
+	for (const name of plan.added) {
+		process.stderr.write(`${LOG_PREFIX} added the default MCP server ${name} to ${mcpPath}; restart Tomidev Shell to load it\n`);
+	}
 }
 
 function mcpAdapterActivity(packages) {
@@ -1867,6 +1976,7 @@ async function main() {
 			// Only this final decision starts the shared server, and Pi gets its
 			// URL only once the server verified.
 			if (bundledMemory.spawn) bundledMemory = await startSharedEngram();
+			if (bundledMemory.policy === "allow") await warnLiveEngramContractMismatch(home);
 			if (bundledMemory.notice) process.stderr.write(`${LOG_PREFIX} ${bundledMemory.notice}\n`);
 		}
 		bundledEnv = bundledProcessEnv();
@@ -1921,7 +2031,7 @@ async function main() {
 		resumeHandoff?.dispose();
 		fail(`Could not start pi: ${error.message}`, 1);
 	});
-	child.on("exit", (code, signal) => {
+	child.on("exit", async (code, signal) => {
 		const exitCode = signal ? signalExitCode(signal) : ((code ?? 1) || updateExitCode);
 		if (resumeHandoff) {
 			const hint = planResumeHint({
@@ -1941,6 +2051,19 @@ async function main() {
 				process.stdout.once("error", () => process.exit(exitCode));
 				process.stdout.write(hint, () => process.exit(exitCode));
 				return;
+			}
+		}
+		if (bundled && extensionUpdate && !signal && ownsCompanionHome(home, homeHadContentBeforeBootstrap)) {
+			try {
+				const companion = await ensureEngramCompanion(home, runtime, ["ignore", 2, 2], 10000, homeHadContentBeforeBootstrap);
+				if (companion.ok) {
+					const version = JSON.parse(readJsonIfExists(join(home.dir, "npm", "node_modules", "gentle-engram", "package.json")) ?? "null")?.version;
+					if (typeof version === "string") await writeStderrAndFlush(`${LOG_PREFIX} gentle-engram ${version} verified after the extensions update\n`);
+				} else {
+					await writeStderrAndFlush(`${companion.message}\n`);
+				}
+			} catch (error) {
+				await writeStderrAndFlush(`${LOG_PREFIX} could not verify the gentle-engram companion after the extensions update (${error.message}); continuing\n`);
 			}
 		}
 		process.exit(exitCode);

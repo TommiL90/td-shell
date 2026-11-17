@@ -7,8 +7,10 @@ import {
 	DEFAULT_CHAIN_KEY,
 	FALLBACKS_KIND,
 	chainFor,
+	duplicateProfileFallbacks,
 	emptyFallbacksFile,
 	fallbacksFilePath,
+	followProfileDuplicate,
 	followProfileRename,
 	parseFallbacksFileText,
 	readFallbacksFile,
@@ -105,6 +107,29 @@ test("followProfileRename moves or drops a profile's chains on disk and leaves a
 		writeFileSync(path, "{ broken");
 		assert.equal(followProfileRename(home, "job", "x"), false);
 		assert.equal(readFileSync(path, "utf8"), "{ broken");
+	} finally {
+		rmSync(home, { recursive: true, force: true });
+	}
+});
+
+test("duplicating a profile copies its fallback chains cleanly on disk", () => {
+	const parsed = parseFallbacksFileText(JSON.stringify(valid));
+	if (parsed.status !== "valid") throw new Error("fixture");
+	const duplicated = duplicateProfileFallbacks(parsed.file, "work", "work-copy");
+	assert.deepEqual(duplicated.profiles["work-copy"], duplicated.profiles.work);
+	duplicated.profiles["work-copy"]!.orchestrator.push({ model: "x/y" });
+	assert.equal(parsed.file.profiles.work.orchestrator.length, 2, "duplicate deep-clones chains");
+
+	const home = mkdtempSync(join(tmpdir(), "fallbacks-dup-"));
+	try {
+		const path = fallbacksFilePath(home);
+		assert.equal(followProfileDuplicate(home, "work", "copy"), false);
+		writeFallbacksFile(path, parsed.file);
+		assert.equal(followProfileDuplicate(home, "work", "copy"), true);
+		const copied = readFallbacksFile(path);
+		assert.equal(copied.status, "valid");
+		if (copied.status !== "valid") return;
+		assert.deepEqual(copied.file.profiles.copy, copied.file.profiles.work);
 	} finally {
 		rmSync(home, { recursive: true, force: true });
 	}

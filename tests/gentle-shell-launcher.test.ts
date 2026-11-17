@@ -10,6 +10,7 @@ import {
 	MIN_PI_VERSION,
 	SETUP_VERSION,
 	missingSetupCompanions,
+	planSetupDefaultMcpServers,
 	PI_SUBCOMMANDS,
 	buildPiInvocation,
 	checkPeerVersionPin,
@@ -816,7 +817,7 @@ test("checkPiVersion accepts a custom minimum", () => {
 });
 
 test("missingSetupCompanions returns the launcher-owned list for a fresh home", () => {
-	assert.equal(SETUP_VERSION, 3);
+	assert.equal(SETUP_VERSION, 4);
 	assert.deepEqual(missingSetupCompanions(undefined), [
 		"npm:gentle-engram",
 		"npm:pi-web-access",
@@ -831,6 +832,30 @@ test("missingSetupCompanions matches string and object declarations by exact npm
 	assert.deepEqual(missingSetupCompanions(JSON.stringify({ packages: [
 		{ source: "npm:gentle-engram@0.4.2", extensions: [] }, "npm:pi-btw@latest", "npm:pi-web-access-extra",
 	] })), ["npm:pi-web-access", "npm:pi-antigravity", "npm:pi-cursor-sdk", "npm:pi-claude-bridge"]);
+});
+
+test("planSetupDefaultMcpServers adds context7 when mcp.json is missing", () => {
+	const plan = planSetupDefaultMcpServers(undefined);
+	assert.ok(plan);
+	assert.deepEqual(plan.added, ["context7"]);
+	const parsed = JSON.parse(plan.text);
+	assert.equal(parsed.mcpServers.context7.command, "npx");
+	assert.match(parsed.mcpServers.context7.args[1], /@upstash\/context7-mcp/);
+	assert.equal(parsed.mcpServers.context7.exposure, "direct");
+});
+
+test("planSetupDefaultMcpServers leaves an existing context7 entry untouched", () => {
+	const existing = JSON.stringify({ mcpServers: { context7: { command: "custom" }, other: { command: "x" } } });
+	assert.equal(planSetupDefaultMcpServers(existing), undefined);
+});
+
+test("planSetupDefaultMcpServers merges context7 into other servers", () => {
+	const plan = planSetupDefaultMcpServers(JSON.stringify({ mcpServers: { demo: { command: "demo" } } }));
+	assert.ok(plan);
+	assert.deepEqual(plan.added, ["context7"]);
+	const parsed = JSON.parse(plan.text);
+	assert.deepEqual(parsed.mcpServers.demo, { command: "demo" });
+	assert.ok(parsed.mcpServers.context7);
 });
 
 // --- settingsDeclareGentlePi ------------------------------------------------

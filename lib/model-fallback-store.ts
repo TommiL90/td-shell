@@ -134,11 +134,30 @@ export function renameProfileFallbacks(file: FallbacksFile, from: string, to: st
 	return { ...file, profiles };
 }
 
+/** Copies every fallback chain from `from` to `to` when `from` exists in `file`. */
+export function duplicateProfileFallbacks(file: FallbacksFile, from: string, to: string): FallbacksFile {
+	if (!(from in file.profiles) || !isValidProfileName(to)) return file;
+	const chains: Record<string, FallbackStep[]> = {};
+	for (const [agent, steps] of Object.entries(file.profiles[from]!)) {
+		chains[agent] = steps.map((step) => ({ ...step }));
+	}
+	return { ...file, profiles: { ...file.profiles, [to]: chains } };
+}
+
 /** Keeps the chains on disk with a renamed (`to`) or deleted profile; false when there was nothing to follow or the file is broken. */
 export function followProfileRename(configHome: string, from: string, to: string | undefined): boolean {
 	const path = fallbacksFilePath(configHome);
 	const read = readFallbacksFile(path);
 	if (read.status !== "valid" || !(from in read.file.profiles)) return false;
 	writeFallbacksFile(path, renameProfileFallbacks(read.file, from, to));
+	return true;
+}
+
+/** Copies fallback chains on disk when duplicating `from` to `to`; false when there was nothing to copy or the file is broken. */
+export function followProfileDuplicate(configHome: string, from: string, to: string): boolean {
+	const path = fallbacksFilePath(configHome);
+	const read = readFallbacksFile(path);
+	if (read.status !== "valid" || !(from in read.file.profiles) || !isValidProfileName(to)) return false;
+	writeFallbacksFile(path, duplicateProfileFallbacks(read.file, from, to));
 	return true;
 }

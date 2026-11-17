@@ -15,50 +15,6 @@ import { stripAnsi } from "../lib/terminal-theme.ts";
 // child must still exercise the parent paths (gentle-shell#1690).
 delete process.env.TOMIDEV_AGENTS_CHILD;
 
-test("startup artwork spells Tomidev Shell with aligned animation spans", () => {
-	const source = readFileSync(new URL("../extensions/startup-banner.ts", import.meta.url), "utf8");
-	const logo = JSON.parse(source.match(/const TEXT_LOGO = (\[[\s\S]*?\]);/)![1].replace(/,\s*]/, "]")) as string[];
-	const weights = JSON.parse(source.match(/const LETTER_WEIGHTS = (\[[^;]+\]);/)![1]) as number[];
-	const tomidev = [
-		" ▄▄▄▀▀▀▀▀██",
-		" ▀▀▀▒▒▄▄█▀▀▒",
-		"     ███",
-		"     ███",
-		"     ███",
-		"    ▄███▄▄▄▄▀",
-		"    ▒▒▒▒▒▒▒▒",
-		"   ▄▄▀▀ ▒▒▒▒",
-		" ▄█ ▒▒▒▄▄▀▀",
-		"  ▀▀▀▀▀▒▒▒▒",
-		"   ▒▒▒▒▒▒",
-	];
-	assert.equal(logo.length, 11, "retain the full-height script silhouette");
-	for (const [row, prefix] of tomidev.entries()) {
-		assert.ok(logo[row].startsWith(prefix), `original Tomidev script row ${row}`);
-		assert.ok(logo[row].includes("▒") || row === 0, "retain dark shadow");
-	}
-	assert.equal(weights.length, 12, "one variable-width span per TOMIDEVSHELL letter");
-	assert.ok(new Set(weights).size > 2, "script spans must not use fixed block-font widths");
-	assert.ok(logo.slice(0, 7).every((line) => /[▄▀█]/.test(line.slice(71))), "Shell has tall slanted strokes");
-	assert.ok(logo.slice(1, 7).every((line) => /▒/.test(line.slice(71))), "Shell retains the dark shadow");
-	const shell = logo.map((line) => line.slice(71));
-	assert.match(shell[0], /▄▄█▀▀▀██/, "S has its upper bowl");
-	assert.match(shell[3], /▀▀▀██▄▄/, "S curves into its lower bowl");
-	assert.match(shell[5], /▀█▄▄▄▄█▀▀▒▒/, "S closes with a shadowed exit stroke");
-	assert.match(shell[4], /▄██▀▄██▀██▒/, "h has a rising stem and connected arch");
-	assert.deepEqual(logo.slice(3, 6).map((line) => line.slice(96, 104)), [
-		" ▄▄▀▀██ ",
-		"▄██▄▄▀▒ ",
-		"▀█▄▄▄▄▀▀",
-	], "e has an upper loop/counter, a crossbar, and a curved lower exit rather than a wedge");
-	assert.equal(shell[0].split("▄▄▀▄▄").length - 1, 2, "both l ascenders retain looped tops");
-	assert.match(shell[5], /█▄▄▀▀▀▄▄▀█▄▄▀▀▀$/, "both l exits connect with an ascending script stroke");
-	assert.equal(Math.max(...logo.map((line) => line.length)), 123, "connected script retains glyph scale while tightening letter placement");
-	assert.match(shell[4], /▀██▄▄██▀▄██▀██▒/, "S exit meets the h entry");
-	assert.match(shell[5], /▀█▄▄▄▄▀▀█▄▄▀▀▀/, "e lower exit still meets the unchanged l stem");
-	assert.match(shell[5], /██▄▄▀▀█▄▄▄▄▀▀/, "h exit remains connected to e");
-	assert.deepEqual(weights, [14, 9, 11, 6, 11, 9, 11, 10, 13, 8, 8, 12]);
-});
 
 test("startup branch lookup uses direct git argv and hides its Windows child", async () => {
 	const calls: Array<{ command: string; args: readonly string[]; options: Record<string, unknown> }> = [];
@@ -124,7 +80,7 @@ test("startup banner keeps animating after invalidate and cleans up on dispose",
 		header = factory({ requestRender() { renders++; } }, { fg: (_role: string, text: string) => text });
 	} } });
 	t.mock.timers.tick(50);
-	assert.match(header!.render(200).join("\n"), /\x1b\[38;2;97;46;75m▒/, "script shadow keeps the dark pink palette");
+	assert.match(header!.render(200).join("\n"), /\x1b\[38;2;255;141;207mT/, "wordmark keeps the saved pink palette");
 	const afterBoot = renders;
 	t.mock.timers.tick(25);
 	assert.ok(renders > afterBoot, "animation timer requests renders");
@@ -277,9 +233,9 @@ for (const showRose of [false, true]) for (const showTextLogo of [false, true]) 
 				assert.match(text, /AGENTS:\s+1 agents/, "only the installed background agent is counted");
 				if (width >= 160) {
 					assert.equal(/▀{15,}/.test(text), showRose);
-					assert.equal(/▄▄█▀▀▀██/.test(text), showTextLogo);
+					assert.equal(/Tomidev Shell/.test(text), showTextLogo);
 				} else if (width === 80 && showTextLogo) {
-					assert.match(text, /🐶 Tomidev Shell 🐶/, "narrow terminal shows graceful fallback branding");
+					assert.match(text, /Tomidev Shell/, "narrow terminal shows graceful fallback branding");
 				}
 				assert.match(lines.join("\n"), /\x1b\[38;2;96;167;180m/, "startup labels use the saved cyan palette");
 			}
@@ -296,10 +252,11 @@ for (const showRose of [false, true]) for (const showTextLogo of [false, true]) 
 			t.mock.timers.tick(150);
 			const minimal = stripAnsi(header!.render(80).join("\n"));
 			assert.doesNotMatch(minimal, /▀{15,}/);
-			assert.equal(/🐶 Tomidev Shell 🐶/.test(minimal), showTextLogo);
+			assert.equal(/Tomidev Shell/.test(minimal), showTextLogo);
 			if (showTextLogo) {
 				const wideMinimal = stripAnsi(header!.render(160).join("\n"));
-				assert.equal(/[▒▄▀█]/.test(wideMinimal), true);
+				assert.match(wideMinimal, /Tomidev Shell/);
+				assert.doesNotMatch(wideMinimal, /[▒▄▀█]/, "compact title uses native font glyphs");
 			}
 			assert.deepEqual(writes, [], "Pi owns stdout during startup and resize");
 		} finally {
@@ -711,6 +668,14 @@ test("/reload repaints the complete static banner instead of replaying the intro
 		assert.equal(stripAnsi(reloaded), staticGlyphs,
 			"/reload repaints the complete artwork instead of replaying the letter-writing intro");
 		assert.match(reloaded, /\x1b\[38;2;255;141;207m/, "/reload paints the settled logo palette");
-		assert.match(reloaded, /\x1b\[38;2;97;46;75m▒/, "/reload paints the settled rose shadow");
+		assert.match(reloaded, /\x1b\[38;2;255;141;207mT/, "/reload paints the settled wordmark");
 	} finally { header!.dispose(); }
 });
+
+ test("fresh banner uses Tomidev purple and preserves saved green artwork preferences", async (t) => {
+ const home = mkdtempSync(join(tmpdir(), "td-banner-default-"));
+ t.after(() => rmSync(home, { recursive: true, force: true }));
+ assert.deepEqual(await readBannerConfig(home), {showRose: false, showTextLogo: true, color: "purple"});
+ writeFileSync(join(home, "banner.json"), JSON.stringify({showRose: true, showTextLogo: true, color: "green"}));
+ assert.deepEqual(await readBannerConfig(home), {showRose: true, showTextLogo: true, color: "green"});
+ });

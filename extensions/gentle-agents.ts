@@ -816,7 +816,8 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 			chain: () => {
 				const configHome = gentlePiConfigHome(deps.env);
 				const resolution = resolveSessionProfile({ sessionId: ctx.sessionManager.getSessionId(), cwd: ctx.sessionManager.getCwd(), configHome, resolveWorktree: deps.resolveWorktree, env: deps.env });
-				return profileFallbackChain(configHome, resolution.kind === "explicit" ? resolution.name : resolution.profile?.name, "orchestrator");
+				const profileName = resolution.kind === "explicit" ? resolution.name : resolution.profile?.name;
+				return profileName ? profileFallbackChain(configHome, profileName, "orchestrator") : [];
 			},
 			current: () => (ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined),
 			available: (model) => find(model) !== undefined,
@@ -2485,9 +2486,9 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 			...(modelSource === undefined ? {} : { modelSource }),
 			thinking: profile.thinking,
 			...(() => {
-				// The chain of the profile this launch resolved, else the active profile's.
+				// Use only the profile this launch resolved; a session frozen without a profile stays unchained.
 				const name = sessionProfile.kind === "explicit" ? sessionProfile.name : sessionProfile.profile?.name;
-				const fallbacks = profileFallbackChain(profileConfigHome, name, agent.name);
+				const fallbacks = name ? profileFallbackChain(profileConfigHome, name, agent.name) : [];
 				return fallbacks.length ? { fallbacks } : {};
 			})(),
 			sessionDir,
@@ -2743,7 +2744,7 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		...orchestratorToolRenderers("session", expandHint),
 		parameters: { type: "object", additionalProperties: false, properties: {
 			subject: { type: "string", maxLength: 120, description: "Short task subject; updates aliases independently of human names and names unnamed Pi sessions." },
-			state: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, properties: {
+			state: { anyOf: [{ type: "null" }, { type: "string" }, { type: "object", additionalProperties: false, properties: {
 				objective: { type: "string" }, progress: { type: "string" }, decisions: { type: "string" }, blockers: { type: "string" },
 				work: { type: "object", additionalProperties: false,
 					description: "Historical, non-authoritative; topic requires area. Text and work JSON share 2048 UTF-8 bytes. Reject exact duplicate tags/refs; no ref resolution or routing.",
@@ -2759,7 +2760,16 @@ export default function gentleAgents(pi: ExtensionAPI, env: NodeJS.ProcessEnv = 
 		async execute(_id, params, _signal, _onUpdate, ctx) {
 			const transport = activeTransportFor(ctx);
 			if (!transport) return text("Error: session messaging is not ready.", { error: "not ready" });
-			const { subject, state } = params as { subject?: unknown; state?: unknown };
+			const { subject, state: rawState } = params as { subject?: unknown; state?: unknown };
+			// Models sometimes serialize the state object as a JSON string; parse it with
+			// the same rules instead of rejecting it cryptically, and name the work nesting rule.
+			let state = rawState;
+			if (typeof rawState === "string") {
+				try { state = JSON.parse(rawState); }
+				catch { throw new Error("invalid-state-json: state must be a JSON object string with objective/progress/decisions/blockers and optional work{area,topic,tags,refs,tasks} nested under \"work\"."); }
+				if (state !== null && (typeof state !== "object" || Array.isArray(state))) throw new Error("invalid-state-json: the JSON string must encode an object or null.");
+				if (state && Object.keys(state).some(key => !["objective", "progress", "decisions", "blockers", "work"].includes(key))) throw new Error("invalid-state-json: unknown top-level fields; area/topic/tags/refs/tasks must be nested under \"work\", not at the top level of state.");
+			}
 			const declared = normalizeTaskSubject(subject);
 			// An owner object without `progress` keeps the automatic todo progress still on
 			// display; null and an explicit `progress` win, and an over-budget merge does not fail the call.

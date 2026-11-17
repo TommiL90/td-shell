@@ -4685,3 +4685,14 @@ test("fallback chains are saved only for profiles that exist on disk", () => {
 		rmSync(home, { recursive: true, force: true });
 	}
 });
+
+test("models screen fallback card stops before opening the picker at 8 fallbacks", () => {
+	const eight = Array.from({ length: 8 }, (_, index) => ({ model: `p/m-${index}` }));
+	const fallbacks = { chain: () => eight, save: () => undefined };
+	const opts = { file: screenFile(), sessionBoundName: "current", fallbacks } as never;
+	const card = __testing.routingTablePanel(screenConfig(), [...SCREEN_MODELS, ...eight.map((step) => step.model), "p/m-9"], SCREEN_AGENTS, 100, undefined, 30, ["\x1b[B", "f", "f"], [], [], opts).map(stripAnsi).join("\n");
+	assert.match(card, /max 8 fallbacks/);
+	assert.doesNotMatch(card, /Model for/);
+	const closed = __testing.routingTablePanel(screenConfig(), [...SCREEN_MODELS, ...eight.map((step) => step.model), "p/m-9"], SCREEN_AGENTS, 100, undefined, 30, ["\x1b[B", "f", "f", "\x1b"], [], [], opts).map(stripAnsi).join("\n");
+	assert.match(closed, /at most 8 fallbacks are allowed/);
+});

@@ -132,7 +132,7 @@ test("bundledPi fails with the version, the pinned Pi and the way to repair it",
 	assert.equal(bundledPi(install, { platform: "linux", fs: outside }).ok, false);
 });
 
-const ISOLATION = { prefix: "/g", engram: "/g/runtime/engram-3.5.2/engram" };
+const ISOLATION = { prefix: "/g", engram: "/g/runtime/engram-3.7.2/engram" };
 
 test("bundledChildEnv keeps the user's environment and adds only the bundled Pi, the prefix and Engram, no Pi override and no Pi update check", () => {
 	const user = { PATH: "/home/ana/.nvm/bin:/usr/bin", NODE_OPTIONS: "--max-old-space-size=4096", npm_config_registry: "https://npm.example", npm_config_prefix: "/home/ana/.npm-global",
@@ -144,7 +144,7 @@ test("bundledChildEnv keeps the user's environment and adds only the bundled Pi,
 	// folder from the prefix, and Gentle AI 4.0.0 reads that variable as a parent.
 	assert.deepEqual(env, { PATH: user.PATH, NODE_OPTIONS: user.NODE_OPTIONS, npm_config_registry: user.npm_config_registry, npm_config_prefix: user.npm_config_prefix,
 		TOMIDEV_CONFIG_HOME: user.TOMIDEV_CONFIG_HOME, TOMIDEV_AGENTS_PI: "/g/node /g/cli.js", PI_SKIP_VERSION_CHECK: "1", TOMIDEV_PREFIX: "/g",
-		ENGRAM_BIN: "/g/runtime/engram-3.5.2/engram" });
+		ENGRAM_BIN: "/g/runtime/engram-3.7.2/engram" });
 	// The subagent runner splits that variable on whitespace: a spaced path falls
 	// back to its own default, the running node and cli.js.
 	const spaced = bundledChildEnv({ TOMIDEV_AGENTS_PI: "pi" }, { node: "C:\\Users\\Ana Li\\node.exe", cli: "C:\\cli.js", ...ISOLATION });
@@ -345,15 +345,24 @@ const FAKE_PI = [
 ].join("\n");
 const READY_COMPATIBILITY = { revision: 1, source: "active", status: "ready", offline_automatic_opening_authorized: false, active_reuse_authorized: true,
 	instance_id: "0123456789abcdef0123456789abcdef", runtime_id: "a".repeat(32), capability: "startup-verified-store-v1" };
-// The bundled core: `serve` logs its invocation (FIXTURE_SERVE_LOG) and, like
-// Engram 3.5.2, answers the ready /compatibility contract on a port it publishes
-// in FIXTURE_ENGRAM_PORT_FILE, where the redirected default endpoint finds it.
-// FIXTURE_SERVE=exit fails like a lost bind; race fails after starting the
-// server a concurrent launch would. Every other command only prints a line.
+// The bundled core: `serve` (and `run -d` when FIXTURE_DAEMON=1) logs its
+// invocation (FIXTURE_SERVE_LOG) and, like Engram 3.7.2, answers the ready
+// /compatibility contract on a port it publishes in FIXTURE_ENGRAM_PORT_FILE,
+// where the redirected default endpoint finds it. FIXTURE_SERVE=exit fails like
+// a lost bind; race fails after starting the server a concurrent launch would.
+// Every other command only prints a line.
 const FIXTURE_CORE = [
 	`#!${process.execPath}`,
 	"const { appendFileSync, renameSync, writeFileSync } = require('node:fs'); const { spawn } = require('node:child_process');",
 	"const args = process.argv.slice(2);",
+	"if (args[0] === 'run' && args[1] === '-d' && process.env.FIXTURE_DAEMON === '1') {",
+	"  const mode = process.env.FIXTURE_SERVE ?? 'ready';",
+	"  const pick = ['HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'ENGRAM_NO_UPDATE_CHECK', 'ENGRAM_URL', 'ENGRAM_BIN', 'ENGRAM_HTTP_TOKEN', 'ENGRAM_STARTUP_POLICY'];",
+	"  appendFileSync(process.env.FIXTURE_SERVE_LOG, JSON.stringify({ args, mode, cwd: process.cwd(), pid: process.pid, env: Object.fromEntries(pick.map((k) => [k, process.env[k]])) }) + '\\n');",
+	"  if (mode === 'exit') process.exit(1);",
+	"  const child = spawn(process.execPath, [process.argv[1], 'serve'], { env: { ...process.env, FIXTURE_SERVE: mode }, detached: true, stdio: 'ignore' }); child.unref();",
+	"  process.exit(0);",
+	"}",
 	"if (args[0] !== 'serve') { console.log('engram'); process.exit(0); }",
 	"const mode = process.env.FIXTURE_SERVE ?? 'ready';",
 	"const pick = ['HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'ENGRAM_NO_UPDATE_CHECK', 'ENGRAM_URL', 'ENGRAM_BIN', 'ENGRAM_HTTP_TOKEN', 'ENGRAM_STARTUP_POLICY'];",
@@ -362,7 +371,10 @@ const FIXTURE_CORE = [
 	"if (mode === 'race') { spawn(process.execPath, [process.argv[1], 'serve'], { env: { ...process.env, FIXTURE_SERVE: 'late' }, detached: true, stdio: 'ignore' }).unref(); process.exit(1); }",
 	`const ready = ${JSON.stringify(JSON.stringify(READY_COMPATIBILITY))};`,
 	"setTimeout(() => require('node:http').createServer((request, response) => {",
-	" response.writeHead(request.url === '/compatibility' ? 200 : 404, { 'content-type': 'application/json' }); response.end(request.url === '/compatibility' ? ready : '{}');",
+	" const contractDigest = request.url === '/runtime-contract' ? process.env.FIXTURE_RUNTIME_CONTRACT : undefined;",
+	" const status = request.url === '/compatibility' || contractDigest ? 200 : 404;",
+	" const body = request.url === '/compatibility' ? ready : contractDigest ? JSON.stringify({ contract_id: 'engram.pi-http-runtime/v1', revision: 1, digest: contractDigest }) : '{}';",
+	" response.writeHead(status, { 'content-type': 'application/json' }); response.end(body);",
 	"}).listen(0, '127.0.0.1', function () { const file = process.env.FIXTURE_ENGRAM_PORT_FILE; writeFileSync(file + '.tmp', String(this.address().port)); renameSync(file + '.tmp', file); }),",
 	" mode === 'late' ? 300 : 0);",
 	"setTimeout(() => process.exit(0), 60000);",
@@ -612,6 +624,47 @@ test("a store a newer Engram migrated keeps the server stopped and memory disabl
 	assert.deepEqual(memoryOf(result), ["disabled", prefix.guard, undefined]);
 	assert.match(result.stderr, /memory disabled.*newer Engram/s);
 	assert.deepEqual(prefix.serves(), []);
+});
+
+test("daemon-capable bundled core starts through engram run -d before falling back to serve", { skip: posixHost }, (t) => {
+	const prefix = bundledPrefix(t);
+	const result = prefix.run([], { FIXTURE_DAEMON: "1" });
+	assert.equal(result.status, 0, result.stderr);
+	assert.deepEqual(memoryOf(result), ["allow", prefix.guard, DEFAULT_URL]);
+	assert.deepEqual(prefix.serves()[0]?.args, ["run", "-d"]);
+});
+
+test("a launch whose companion contract differs from the bundled core warns loudly and still starts memory", { skip: posixHost }, (t) => {
+	const prefix = bundledPrefix(t);
+	writeFileSync(join(dirname(prefix.metadata), "runtime-contract.json"),
+		JSON.stringify({ contract_id: "engram.pi-http-runtime/v1", revision: 1, digest: "4bf32703e111162b24073d090bec1c15c9120708587000bf595a07264e768672" }));
+	const result = prefix.run([]);
+	assert.equal(result.status, 0, result.stderr);
+	assert.deepEqual(memoryOf(result), ["allow", prefix.guard, DEFAULT_URL]);
+	assert.match(result.stderr, /contract mismatch/);
+	assert.match(result.stderr, /4bf32703e111162b24073d090bec1c15c9120708587000bf595a07264e768672/);
+	assert.match(result.stderr, new RegExp(engramPinVersion.replaceAll(".", "\\.")));
+	assert.match(result.stderr, /0af9af176928e98562ab1396d3196efe582dd5d1c5d2c5f8f546ab4ed609810f/);
+});
+
+test("a ready shared server whose live runtime contract differs from the companion's file warns, without touching memory", { skip: posixHost }, (t) => {
+	const prefix = bundledPrefix(t);
+	writeFileSync(join(dirname(prefix.metadata), "runtime-contract.json"),
+		JSON.stringify({ contract_id: "engram.pi-http-runtime/v1", revision: 1, digest: "0af9af176928e98562ab1396d3196efe582dd5d1c5d2c5f8f546ab4ed609810f" }));
+	const result = prefix.run([], { FIXTURE_RUNTIME_CONTRACT: "4bf32703e111162b24073d090bec1c15c9120708587000bf595a07264e768672" });
+	assert.equal(result.status, 0, result.stderr);
+	assert.deepEqual(memoryOf(result), ["allow", prefix.guard, DEFAULT_URL]);
+	assert.match(result.stderr, /contract mismatch/);
+	assert.match(result.stderr, /4bf32703e111162b24073d090bec1c15c9120708587000bf595a07264e768672/);
+	assert.match(result.stderr, /the running Engram server answers/);
+});
+
+test("a launch without a companion runtime-contract file stays silent about contracts and keeps memory on", { skip: posixHost }, (t) => {
+	const prefix = bundledPrefix(t);
+	const result = prefix.run([]);
+	assert.equal(result.status, 0, result.stderr);
+	assert.deepEqual(memoryOf(result), ["allow", prefix.guard, DEFAULT_URL]);
+	assert.doesNotMatch(result.stderr, /contract/);
 });
 
 function migrationFixture(t: TestContext, outcome = "success") {
@@ -1146,7 +1199,9 @@ function nativeCompanionFixture(t: TestContext) {
 			if (process.env.FIXTURE_PACKAGE_FAIL === '1') { console.error('fixture package install failed'); process.exit(7); }
 			if (!args.includes('gentle-engram@latest')) { console.error('unexpected package spec'); process.exit(8); }
 			const metadata = ${JSON.stringify(prefix.metadata)}; const pkg = JSON.parse(readFileSync(metadata, 'utf8'));
-			pkg.version = process.env.FIXTURE_PACKAGE_LATEST; writeFileSync(metadata, JSON.stringify(pkg));
+			pkg.version = process.env.FIXTURE_PACKAGE_LATEST;
+			if (process.env.FIXTURE_PACKAGE_POLICY === '0') delete pkg.engram;
+			writeFileSync(metadata, JSON.stringify(pkg));
 		} else { console.error('unexpected npm call'); process.exit(9); }
 	`);
 	const run = (args: string[], extra: Record<string, string> = {}) => spawnSync(process.execPath, [prefix.entry, ...args], {
@@ -1209,7 +1264,8 @@ test("extension update migrates the old managed companion and propagates failure
 	const updated = fixture.run(["update", "--extensions"]);
 	assert.equal(updated.status, 0, updated.stderr);
 	assert.match(updated.stdout, COMPANION_UPDATED);
-	assert.equal(updated.stderr, "");
+	assert.match(updated.stderr, /gentle-engram 0\.5\.0 verified after the extensions update/);
+	assert.doesNotMatch(updated.stderr, /could not verify|failed/);
 	assert.equal(JSON.parse(readFileSync(fixture.metadata, "utf8")).version, "0.5.0");
 	assert.deepEqual(JSON.parse(readFileSync(fixture.settings, "utf8")).packages, ["npm:gentle-engram", other]);
 	assert.equal(fixture.npmCalls().filter((args) => args.includes("install") && args.includes("gentle-engram@latest")).length, 2);
@@ -1247,6 +1303,32 @@ test("an unverified legacy companion cannot be reported as an extension-update s
 	assert.equal(readFileSync(fixture.metadata, "utf8"), before);
 	assert.deepEqual(JSON.parse(readFileSync(fixture.settings, "utf8")).packages, packages);
 	assert.deepEqual(fixture.npmCalls(), []);
+});
+
+test("update --extensions re-verifies the managed companion and reports the version it found", { skip: posixHost }, (t) => {
+	const fixture = nativeCompanionFixture(t);
+	const other = "npm:other-extension@2.0.0";
+	writeFileSync(fixture.settings, JSON.stringify({ packages: ["npm:gentle-engram@0.4.2", other] }));
+	writeFileSync(join(dirname(fixture.metadata), "runtime-contract.json"),
+		JSON.stringify({ contract_id: "engram.pi-http-runtime/v1", revision: 1, digest: "0af9af176928e98562ab1396d3196efe582dd5d1c5d2c5f8f546ab4ed609810f" }));
+	const result = fixture.run(["update", "--extensions"]);
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(result.stdout, COMPANION_UPDATED);
+	assert.equal(JSON.parse(readFileSync(fixture.metadata, "utf8")).version, "0.5.0");
+	assert.match(result.stderr, /gentle-engram 0\.5\.0 verified after the extensions update/);
+	assert.doesNotMatch(result.stderr, /contract mismatch/);
+	assert.deepEqual(JSON.parse(readFileSync(fixture.settings, "utf8")).packages, ["npm:gentle-engram", other]);
+});
+
+test("a failed post-update companion verification never turns a successful extensions update into a failure", { skip: posixHost }, (t) => {
+	const fixture = nativeCompanionFixture(t);
+	const packages = ["npm:gentle-engram@0.4.2", "npm:other-extension@2.0.0"];
+	writeFileSync(fixture.settings, JSON.stringify({ packages }));
+	const result = fixture.run(["update", "--extensions"], { FIXTURE_PACKAGE_POLICY: "0" });
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(result.stdout, COMPANION_UPDATED);
+	assert.match(result.stderr, /engram\.startupPolicy=1/);
+	assert.deepEqual(JSON.parse(readFileSync(fixture.settings, "utf8")).packages, ["npm:gentle-engram", "npm:other-extension@2.0.0"]);
 });
 
 test("companion selections in linked and foreign homes remain untouched", { skip: posixHost }, (t) => {

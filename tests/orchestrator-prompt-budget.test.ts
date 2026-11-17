@@ -115,7 +115,8 @@ test("fixed harness is independent of ambient background policy", () => {
 });
 
 const schemaDigests: Record<string, string> = {
-	orchestrator_session_id: "5fb49381808a8dc1146d89409ba6237380b62c871282a99104770b24902589e0",
+	// state also accepts a JSON string (parsed and validated with the same rules as the object form).
+	orchestrator_session_id: "fdd8a6164daeab8625e2569345af0a8fe35a3407c9911823bca44333160e9c9d",
 	orchestrator_list: "fe50d306a023bfaf20fddeb8696a3e62b84534b02efb6d699f9991b129a709fa",
 	subagent_run: "02e15acc80fde692b0e7ceab434c248b733f33783b176606119969952cd16036",
 };

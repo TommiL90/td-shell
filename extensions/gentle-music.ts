@@ -1,8 +1,9 @@
-import { brandCommand, BRAND_DISPLAY_NAME } from "../lib/brand.ts";
+import { BIN_NAME, brandCommand, BRAND_DISPLAY_NAME, COMMAND_PREFIX } from "../lib/brand.ts";
 import { spawn as nodeSpawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { runningBundledPrefix } from "../lib/gentle-shell-bundled.ts";
@@ -119,6 +120,23 @@ export function findOnPath(name: string, env: NodeJS.ProcessEnv = process.env, p
 	return undefined;
 }
 
+/** Launcher executable for gentle-stream mood calls: tomidev on PATH, else td on PATH, else fallback/BIN_NAME. */
+export function resolveShellBinary(which: MusicWhich, fallbackLauncher?: string): string {
+	return which(BIN_NAME) ?? which(COMMAND_PREFIX) ?? fallbackLauncher ?? BIN_NAME;
+}
+
+function packageLauncher(platform: NodeJS.Platform): string | undefined {
+	if (platform === "win32") return undefined;
+	const candidate = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "tomidev.mjs");
+	try {
+		if (!statSync(candidate).isFile()) return undefined;
+		accessSync(candidate, constants.X_OK);
+		return candidate;
+	} catch {
+		return undefined;
+	}
+}
+
 /** gentle-stream on PATH, else the one installed inside the bundled prefix, else the published spec through uvx, else through `uv tool run`. */
 export function resolveGentleStream(which: MusicWhich, bundledPlayer?: string): GentleStreamCommand | undefined {
 	const installed = which("gentle-stream");
@@ -145,9 +163,10 @@ export function parseMusicArgs(args: string): MusicRequest {
 	return { kind: "tui", mood: text };
 }
 
-/** gentle-stream's own flags: the session model as `provider/id` and the mood as one argument. */
-export function musicTuiArgs(input: { model: { provider?: unknown; id?: unknown } | undefined; mood?: string }): string[] {
+/** gentle-stream's own flags: launcher path, the session model as `provider/id`, and the mood as one argument. */
+export function musicTuiArgs(input: { model: { provider?: unknown; id?: unknown } | undefined; mood?: string; shell?: string }): string[] {
 	const args: string[] = [];
+	if (input.shell) args.push("--gentle-shell", input.shell);
 	const { provider, id } = input.model ?? {};
 	if (typeof provider === "string" && provider && typeof id === "string" && id) args.push("--model", `${provider}/${id}`);
 	if (input.mood) args.push("--mood", input.mood);
@@ -297,7 +316,8 @@ export default function gentleMusic(pi: ExtensionAPI, deps: GentleMusicDeps = {}
 	};
 
 	const openTui = async (ctx: ExtensionContext, stream: GentleStreamCommand, mood: string | undefined) => {
-		const args = [...stream.prefix, ...musicTuiArgs({ model: ctx.model, mood })];
+		const shell = resolveShellBinary(which, deps.which ? undefined : packageLauncher(platform));
+		const args = [...stream.prefix, ...musicTuiArgs({ model: ctx.model, mood, shell })];
 		const result = await ctx.ui.custom<InheritResult>((tui, _theme, _keybindings, done) => {
 			// A failing handover must still settle the custom UI, or Pi would wait for it forever.
 			void handOverTerminal(tui, signals, () => runInherit(spawn, stream.command, args)).then(done, (error: unknown) => done({ error }));

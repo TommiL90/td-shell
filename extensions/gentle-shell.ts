@@ -3153,7 +3153,7 @@ export default function gentleShell(pi: ExtensionAPI, env: NodeJS.ProcessEnv = p
 				{ setting: "Animations", value: policy, current: () => resolveAnimationPolicy(animationOptions).policy === policy, hint: "Prompt and startup motion; potato turns it off" },
 			);
 			category = "Banner";
-			const bannerColors = { pink: [255, 121, 198], cyan: [120, 209, 225], yellow: [231, 222, 121], green: [103, 228, 128] } as const;
+			const bannerColors = { purple: [152, 139, 199], pink: [255, 121, 198], cyan: [120, 209, 225], yellow: [231, 222, 121], green: [103, 228, 128] } as const;
 			const bannerPreview = (next: typeof banner) => {
 				const [r, g, b] = bannerColors[next.color];
 				return { title: `Banner · ${next.color} (static)`, sample: `${next.showRose ? `\x1b[38;2;${r};${g};${b}m🐶\x1b[0m` : "·"}  ${next.showTextLogo ? "TOMIDEV SHELL" : "(logo hidden)"}` };

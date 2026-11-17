@@ -25,7 +25,7 @@
   </strong>
 </p>
 
-> **Forked from [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell)** by Gentleman Programming, under the MIT License. This fork renames the product to **Tomidev Shell** (`tomidev` command, `/td:*` slash commands, `~/.tomidev` home) and is maintained at [TommiL90/td-shell](https://github.com/TommiL90/td-shell). The original copyright notice stays in [LICENSE](LICENSE); upstream credits are kept in [About the author](#about-the-author).
+> **Forked from [gentle-shell](https://github.com/Gentleman-Programming/gentle-shell)** by Gentleman Programming, under the MIT License. Tomidev Shell is now an independent project: it renames the product (`tomidev` command, `/td:*` slash commands, `~/.tomidev` home), is maintained at [TommiL90/td-shell](https://github.com/TommiL90/td-shell), and no longer tracks gentle-shell — changes from it are ported one at a time, only when they help. The original copyright notice stays in [LICENSE](LICENSE); upstream credits are kept in [About the author](#about-the-author).
 
 <br>
 

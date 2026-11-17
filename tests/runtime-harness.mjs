@@ -677,9 +677,9 @@ async function run() {
 		const ctx = createCtx(bannerCwd, true);
 		await commands.get("td:toggle-rose").handler("", ctx);
 		let bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
-		assert.equal(bannerConfig.showRose, false);
+		assert.equal(bannerConfig.showRose, true);
 		assert.equal(bannerConfig.showTextLogo, true);
-		assert.equal(bannerConfig.color, "pink");
+		assert.equal(bannerConfig.color, "purple");
 		await commands.get("td:toggle-text-logo").handler("", ctx);
 		bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
 		assert.equal(bannerConfig.showTextLogo, false);
@@ -688,7 +688,7 @@ async function run() {
 		assert.equal(bannerConfig.color, "cyan");
 		await commands.get("td:banner").handler("", ctx);
 		bannerConfig = JSON.parse(await readFile(join(globalConfigHome, "banner.json"), "utf8"));
-		assert.equal(bannerConfig.showRose, true);
+		assert.equal(bannerConfig.showRose, false);
 	} finally {
 		await rm(bannerCwd, { recursive: true, force: true });
 		await rm(join(globalConfigHome, "banner.json"), { force: true });
@@ -730,7 +730,7 @@ async function run() {
 		//     cancelling it is a no-op.
 		cancelCtx.ui.notifications.length = 0;
 		cancelCtx.ui.selections.length = 0;
-		await commands.get("td:banner-color").handler("purple", cancelCtx);
+		await commands.get("td:banner-color").handler("magenta", cancelCtx);
 		afterCancel = await readFile(bannerConfigPath, "utf8");
 		assert.equal(afterCancel, seededJson, "banner-color invalid+cancel must not rewrite banner.json");
 		assert.equal(cancelCtx.ui.selections.length, 1, "invalid banner-color arg must still open the picker");

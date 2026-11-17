@@ -21,6 +21,8 @@ test("todo and edits to ODD feature documents infer planning", () => {
 	assert.equal(inferOddPhase("write", { path: "odd/tasks/feature.md" }), "planning");
 	assert.equal(inferOddPhase("edit", { path: "/repo/odd/tasks/feature.md" }), "planning");
 	assert.equal(inferOddPhase("edit", { path: "C:\\repo\\odd\\tasks\\feature.md" }), "planning");
+	assert.equal(inferOddPhase("write", { path: ".agents/designs/features/auth/plan.md" }), "planning");
+	assert.equal(inferOddPhase("edit", { path: "/repo/.agents/designs/features/auth/checks.md" }), "planning");
 });
 
 test("edits and writes to other paths infer implementing", () => {
@@ -186,6 +188,13 @@ test("known delegated agents infer the parent work phase in foreground and backg
 		["gentle-ai-worker", "implementing"],
 		["gentle-ai-verify", "checking"],
 		["gentle-ai-explore", "exploring"],
+		["jd-judge-a", "checking"],
+		["jd-judge-b", "checking"],
+		["review-risk", "checking"],
+		["review-readability", "checking"],
+		["review-reliability", "checking"],
+		["review-resilience", "checking"],
+		["review-refuter", "checking"],
 	] as const) {
 		for (const mode of ["task", "background"]) {
 			assert.equal(inferOddPhase("subagent_run", { agent, mode, task: "untrusted task prose" }), phase);

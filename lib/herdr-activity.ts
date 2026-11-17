@@ -3,7 +3,7 @@ import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { HERDR_REPORTER_ENV } from "./gentle-shell-launcher.ts";
-import { BRAND_NAME, ENV_AGENTS_CHILD, BRAND_DISPLAY_NAME } from "./brand.ts";
+import { BRAND_NAME, ENV_AGENTS_CHILD, BRAND_DISPLAY_NAME, SOURCE_REPOSITORY } from "./brand.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -145,7 +145,7 @@ export function herdrSetupHint(
 		"info: Herdr's default sidebar does not show task titles; add these two rows to the Agents sidebar rows in your Herdr config: ['$summary'], ['$summary2']",
 		"info: Sidebar rows belong to the config of the Herdr client that displays the session, including when Pi runs over SSH",
 		`info: After editing, reload or restart Herdr; ${BRAND_DISPLAY_NAME} never changes Herdr config`,
-		"info: Details: https://github.com/Gentleman-Programming/gentle-shell/blob/main/docs/readme-reference.md#herdr-active-work-summary",
+		`info: Details: https://github.com/${SOURCE_REPOSITORY}/blob/main/docs/readme-reference.md#herdr-active-work-summary`,
 	];
 }
 

@@ -25,6 +25,13 @@ const DELEGATED_PHASES: Readonly<Record<string, OddPhase>> = {
 	"gentle-ai-worker": "implementing",
 	"gentle-ai-verify": "checking",
 	"gentle-ai-explore": "exploring",
+	"jd-judge-a": "checking",
+	"jd-judge-b": "checking",
+	"review-risk": "checking",
+	"review-readability": "checking",
+	"review-reliability": "checking",
+	"review-resilience": "checking",
+	"review-refuter": "checking",
 };
 
 const WRITE_TOOLS = new Set(["edit", "write"]);
@@ -107,7 +114,9 @@ function stringArg(args: unknown, key: string): string | undefined {
 }
 
 function isOddTaskPath(path: string | undefined): boolean {
-	return path !== undefined && /(^|\/)odd\/tasks\//.test(path.replaceAll("\\", "/"));
+	if (path === undefined) return false;
+	const normalized = path.replaceAll("\\", "/");
+	return /(^|\/)(odd\/tasks|\.agents\/designs\/features)\//.test(normalized);
 }
 
 /**

@@ -3,6 +3,7 @@ import { posix, win32 } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { HERDR_REPORTER_ENV } from "../lib/gentle-shell-launcher.ts";
 import { herdrAgentLabel, herdrDetected } from "../lib/herdr-activity.ts";
+import { HERDR_BUSY_CHANNEL } from "../lib/herdr-busy.ts";
 import { BRAND_NAME, ENV_AGENTS_CHILD } from "../lib/brand.ts";
 
 // Gentle Shell's own Herdr agent integration (gentle-shell#2705). Herdr's
@@ -57,6 +58,8 @@ export function createHerdrAgentExtension(options: HerdrAgentOptions = {}) {
 		let sessionRef: Record<string, string> | undefined;
 		let rootSession = false;
 		let agentActive = false;
+		let busyActive = false;
+		let busyLabel: string | undefined;
 		let blockedCount = 0;
 		let blockedMessage: string | undefined;
 		let last: { state: AgentState; message?: string } | undefined;
@@ -98,13 +101,22 @@ export function createHerdrAgentExtension(options: HerdrAgentOptions = {}) {
 		};
 		const publish = (force = false) => {
 			const next = blockedCount > 0 ? { state: "blocked" as const, message: blockedMessage }
-				: { state: agentActive ? "working" as const : "idle" as const, message: undefined };
+				: agentActive ? { state: "working" as const, message: undefined }
+				: busyActive ? { state: "working" as const, message: busyLabel }
+				: { state: "idle" as const, message: undefined };
 			if (!force && next.state === last?.state && next.message === last?.message) return;
 			last = next;
 			queued = { ...next, seq: ++seq };
 			void drain();
 		};
 
+		pi.events.on(HERDR_BUSY_CHANNEL, (data: unknown) => {
+			if (!rootSession) return;
+			const event = data as { active?: boolean; label?: string } | undefined;
+			busyActive = event?.active === true;
+			busyLabel = busyActive && typeof event?.label === "string" ? event.label : undefined;
+			publish();
+		});
 		pi.events.on("herdr:blocked", (data: unknown) => {
 			if (!rootSession) return;
 			const event = data as { active?: boolean; label?: string } | undefined;
@@ -124,6 +136,8 @@ export function createHerdrAgentExtension(options: HerdrAgentOptions = {}) {
 			updateSessionRef(ctx);
 			await reportSession((event as { reason?: string } | undefined)?.reason);
 			// A reload can replace this extension mid-run without another agent_start.
+			busyActive = false;
+			busyLabel = undefined;
 			agentActive = ctx.isIdle?.() === false;
 			publish(true);
 		});

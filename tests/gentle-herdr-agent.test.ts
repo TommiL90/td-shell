@@ -109,3 +109,28 @@ test("Tomidev Shell Herdr reporter keeps only the latest queued state while a re
 	assert.deepEqual(states, ["idle", "working"]);
 	assert.equal(requests.at(-1)?.params.agent_session_id, "id-1");
 });
+
+test("Tomidev Shell Herdr reporter stays working while herdr:busy is active after parent settles", async () => {
+	const h = harness();
+	await h.fire("session_start", { reason: "startup" });
+	h.setIdle(false);
+	await h.fire("agent_start");
+	h.emit("herdr:busy", { active: true, label: "2 subagents running" });
+	h.setIdle(true);
+	await h.fire("agent_settled");
+	await settle();
+	h.emit("herdr:blocked", { active: true, label: "Choice awaiting input" });
+	await settle();
+	h.emit("herdr:blocked", { active: false });
+	await settle();
+	h.emit("herdr:busy", { active: false });
+	await settle(); await settle();
+	assert.deepEqual(summary(h.requests).filter(([method]) => method === "pane.report_agent").map(([, , , state, message]) => [state, message]), [
+		["idle", undefined],
+		["working", undefined],
+		["working", "2 subagents running"],
+		["blocked", "Choice awaiting input"],
+		["working", "2 subagents running"],
+		["idle", undefined],
+	]);
+});

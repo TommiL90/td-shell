@@ -82,4 +82,4 @@ The player is installed with its `samples` extra (pyfluidsynth). If that extra c
 - Native Windows is not supported yet (see [Installation](#installation)); use WSL.
 - The player needs the interactive terminal. In RPC, JSON, and print modes, `/td:music` shows a notice and does nothing.
 - There is no default shortcut.
-- gentle-stream starts its own `tomidev` process to interpret moods; Tomidev Shell does not pass its own launcher path.
+- gentle-stream starts a Tomidev Shell process to interpret moods; `/td:music` passes `--gentle-shell` resolved from `tomidev` or `td` on `PATH` (or the package launcher) so mood requests work without `gentle-shell` on `PATH`.

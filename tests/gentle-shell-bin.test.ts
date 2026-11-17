@@ -1067,7 +1067,7 @@ test("a successful manual setup records the home with the launcher's setup versi
 	const setup = run(env, ["setup"]);
 	assert.equal(setup.status, 0, setup.stderr);
 	const entry = readProvisioned(f.home)?.[realpathSync(f.gentleShellHome)];
-	assert.equal(entry?.setupVersion, 3);
+	assert.equal(entry?.setupVersion, 4);
 	assert.equal(entry?.gentlePi, ownGentlePiVersion());
 	assert.equal(entry?.gentleAi, undefined, "the record no longer names a gentle-ai pin");
 	assert.equal(typeof entry?.at, "string");
@@ -1091,10 +1091,10 @@ test("an entry written by the gentle-ai based setup re-provisions exactly once, 
 
 	const first = run(env, ["--mode", "rpc"]);
 	assert.equal(first.status, 0, first.stderr);
-	assert.match(first.stderr, /setup version changed \(unknown -> 3\)/);
+	assert.match(first.stderr, /setup version changed \(unknown -> 4\)/);
 	assert.deepEqual(installedSources(f), COMPANIONS);
 	const entry = readProvisioned(f.home)?.[realpathSync(home)];
-	assert.equal(entry?.setupVersion, 3);
+	assert.equal(entry?.setupVersion, 4);
 	assert.equal(entry?.gentleAi, undefined);
 
 	const second = run(env, ["--mode", "rpc"]);
@@ -1166,7 +1166,7 @@ test("first launch auto-provisions the isolated home, writes the record, then la
 
 	assert.match(result.stderr, /tomidev: first run in .+: installing the companion packages \(one time; set TOMIDEV_NO_AUTO_SETUP=1 to skip\)/);
 	const entry = readProvisioned(f.home)?.[realpathSync(f.gentleShellHome)];
-	assert.equal(entry?.setupVersion, 3);
+	assert.equal(entry?.setupVersion, 4);
 	assert.equal(entry?.gentlePi, ownGentlePiVersion());
 	assert.equal(typeof entry?.at, "string");
 	assert.equal(existsSync(join(f.gentleShellHome, ".tomidev-setup.lock")), false);
@@ -1426,7 +1426,7 @@ test("a --home directory gentle-shell itself bootstrapped is retried after its f
 	assert.equal(second.status, 0, second.stderr);
 	assert.doesNotMatch(second.stderr, /already has content and was not set up by tomidev/);
 	assert.equal(installedSources(f).length, 7, "the retry must install the companions into the previously-failed home");
-	assert.equal(readProvisioned(f.home)?.[realpathSync(target)]?.setupVersion, 3);
+	assert.equal(readProvisioned(f.home)?.[realpathSync(target)]?.setupVersion, 4);
 });
 
 // --- auto-provisioning interrupts, resilience, timeouts, atomic writes -----
