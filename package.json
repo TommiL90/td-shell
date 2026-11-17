@@ -1,6 +1,6 @@
 {
 	"name": "tomidev",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"private": true,
 	"description": "Tomidev Shell turns Pi into a controlled ODD development harness: Direct, Checks-only, and Full Lean lanes, focused subagents, configured TDD evidence, on-request code review, and skill discovery.",
 	"license": "MIT",
@@ -51,6 +51,7 @@
 		"build:runtime-modules": "node scripts/build-runtime-modules.mjs --write",
 		"check:runtime-modules": "node scripts/build-runtime-modules.mjs --check",
 		"test:packed-package": "node scripts/test-packed-runner.mjs",
+		"upstream:triage": "node scripts/upstream-triage.mjs",
 		"perf:render-cache": "node scripts/render-cache-performance.mjs",
 		"prepack": "pnpm test && pnpm run check:runtime-modules && node scripts/verify-package-files.mjs",
 		"prepublishOnly": "pnpm test && pnpm run check:runtime-modules && node scripts/verify-package-files.mjs && pnpm run test:packed-package",
