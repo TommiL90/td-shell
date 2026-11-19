@@ -100,11 +100,11 @@ test("S4-S5: the unchanged Close stop is scoped to the ended automatic cycle", (
 	}
 });
 
-test("S4-S5: the worker returns remaining work and a human-controlled continuation after its bound", () => {
+test("S4-S5: the worker returns remaining work and diagnosed loop cause after its bound so the parent owns the next step", () => {
 	containsAll(worker, [
 		"After the correction bound is exhausted, stop and return `status: partial`",
-		"report the concrete remaining implementation work, failing commands and outputs, and missing proof",
-		"identify a scoped continuation the parent can offer for explicit human authorization",
+		"the failing commands and outputs, the concrete remaining implementation work, the missing proof, and your diagnosed cause of the loop",
+		"That ends your cycle, not the unit: the parent decides the next step from that evidence.",
 		"Do not start a fresh correction cycle or treat a new session as a reset",
 		"native authority and all other applicable limits remain binding",
 	], "worker continuation handoff");

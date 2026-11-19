@@ -121,10 +121,12 @@ function run(tool: RegisteredTool, params: unknown, ctx: unknown): Promise<ToolR
 
 const INTERACTIVE_HOST_ENV = "TOMIDEV_INTERACTIVE_HOST";
 
-/** Fake interactive-RPC-host ctx: scripted `select` answers, one per call. */
-function rpcHostContext(selectAnswers: readonly (string | undefined)[]) {
+/** Fake interactive-RPC-host ctx: scripted `select`/`input` answers, one per call. */
+function rpcHostContext(selectAnswers: readonly (string | undefined)[], inputAnswers: readonly (string | undefined)[] = []) {
 	const selectCalls: Array<{ title: string; options: string[] }> = [];
+	const inputCalls: Array<{ title: string; placeholder?: string }> = [];
 	let index = 0;
+	let inputIndex = 0;
 	return {
 		ctx: {
 			mode: "rpc",
@@ -136,11 +138,21 @@ function rpcHostContext(selectAnswers: readonly (string | undefined)[]) {
 					index += 1;
 					return answer;
 				},
+				input: async (title: string, placeholder?: string) => {
+					inputCalls.push({ title, placeholder });
+					const answer = inputAnswers[inputIndex];
+					inputIndex += 1;
+					return answer;
+				},
 			},
 		},
 		selectCalls,
+		inputCalls,
 	};
 }
+
+/** The questionnaire's always-available free-text row label (TUI and RPC dialogs). */
+const TYPE_SOMETHING = "Type something.";
 
 function withInteractiveHostEnv(t: { after(fn: () => void): void }): void {
 	const previous = process.env[INTERACTIVE_HOST_ENV];
@@ -257,7 +269,7 @@ test("ask_user_question resolves a single-select answer through RPC dialogs on a
 
 	assert.equal(selectCalls.length, 1);
 	assert.equal(selectCalls[0]?.title, "Proceed: Proceed?");
-	assert.deepEqual(selectCalls[0]?.options, ["Alpha", "Beta"]);
+	assert.deepEqual(selectCalls[0]?.options, ["Alpha", "Beta", TYPE_SOMETHING]);
 	assert.equal(result.content[0]?.text, "1. Proceed? — Alpha");
 	assert.deepEqual(result.details.answers, [
 		{ questionIndex: 0, question: "Proceed?", kind: "option", answer: "Alpha" },
@@ -294,8 +306,8 @@ test("ask_user_question loops select with a trailing Done entry for a multiSelec
 
 	const result = await run(tool, { questions }, ctx);
 
-	assert.deepEqual(selectCalls[0]?.options, ["[ ] One", "[ ] Two", "Done"]);
-	assert.deepEqual(selectCalls[1]?.options, ["[x] One", "[ ] Two", "Done"]);
+	assert.deepEqual(selectCalls[0]?.options, ["[ ] One", "[ ] Two", "Done", TYPE_SOMETHING]);
+	assert.deepEqual(selectCalls[1]?.options, ["[x] One", "[ ] Two", "Done", TYPE_SOMETHING]);
 	assert.equal(result.content[0]?.text, "1. Pick? — selected: One");
 	assert.deepEqual(result.details.answers, [
 		{ questionIndex: 0, question: "Pick?", kind: "multi", answer: null, selected: ["One"] },
@@ -444,12 +456,12 @@ test("ask_user_question commits a single-select answer end-to-end", async () => 
 
 test("ask_user_question mounts through ctx.ui.custom without an overlay option", async () => {
 	const { tool } = registerQuestionTool();
-	let customArgCount = -1;
+	let customOptions: Record<string, unknown> | undefined;
 	const ctx = {
 		mode: "tui",
 		ui: {
 			custom: async (...args: unknown[]) => {
-				customArgCount = args.length;
+				customOptions = args[1] as Record<string, unknown> | undefined;
 				const factory = args[0] as CustomFactory;
 				let result: unknown;
 				const component = factory({ requestRender() {} }, theme, {}, (value) => {
@@ -463,7 +475,7 @@ test("ask_user_question mounts through ctx.ui.custom without an overlay option",
 
 	await run(tool, { questions: single() }, ctx);
 
-	assert.equal(customArgCount, 1, "a dock swap passes the factory only; no overlay options");
+	assert.deepEqual(Object.keys(customOptions ?? {}), ["blocked"], "a dock swap passes no overlay option, only the blocked report");
 });
 
 for (const multiSelect of [false, true]) {
@@ -798,4 +810,23 @@ test("ask_user_question renderResult renders answered and cancelled rows", () =>
 		theme,
 	).render(200).join("\n");
 	assert.match(cancelled, /Cancelled/);
+});
+
+test("ask_user_question reports Pi blocked (kind=question) while the questionnaire is on screen", async () => {
+	const { tool } = registerQuestionTool();
+	let customOptions: { blocked?: { kind?: string; message?: string } } | undefined;
+	const ctx = {
+		mode: "tui",
+		ui: {
+			custom: async (_factory: CustomFactory, options?: typeof customOptions) => {
+				customOptions = options;
+				return undefined;
+			},
+		},
+	};
+
+	await run(tool, { questions: single() }, ctx);
+
+	assert.equal(customOptions?.blocked?.kind, "question");
+	assert.match(customOptions?.blocked?.message ?? "", /\S/);
 });
