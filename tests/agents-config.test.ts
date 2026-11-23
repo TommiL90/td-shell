@@ -491,3 +491,24 @@ test("discoverAgents reports dropped-tool warnings with the file that declared t
 	assert.deepEqual(result.warnings, [`${file}: tool "Task" is a Claude Code tool with no Pi equivalent; dropped`]);
 	assert.deepEqual(result.agents.map((agent) => agent.tools), [["read"]]);
 });
+
+// gentle-shell#3386: an unknown frontmatter key was silently dropped.
+test("S5: an unknown frontmatter key warns with the key and the file, and the agent still loads", () => {
+	const home = join(root, "unknown-key-home");
+	const cwd = join(root, "unknown-key-project");
+	mkdirSync(join(cwd, ".pi/agents"), { recursive: true });
+	const file = join(cwd, ".pi/agents/picky.md");
+	writeFileSync(file, "---\nname: picky\ndescription: Picky\nmodel: some/model\nextensions: [pi-btw]\n---\nDo the work");
+	const { agents, errors, notices } = discoverAgents({ cwd, home });
+	assert.deepEqual(agents.map((agent) => agent.name), ["picky"]);
+	assert.deepEqual(errors, []);
+	assert.deepEqual(notices, [`${file}: unknown frontmatter key "extensions" is ignored`]);
+});
+
+test("S5: known frontmatter keys produce no notice", () => {
+	const home = join(root, "known-keys-home");
+	const cwd = join(root, "known-keys-project");
+	mkdirSync(join(cwd, ".pi/agents"), { recursive: true });
+	writeFileSync(join(cwd, ".pi/agents/ok.md"), "---\nname: ok\ndescription: d\nmodel: a/b\nthinking: high\nmode: read\ntools: [read]\n---\nBody");
+	assert.deepEqual(discoverAgents({ cwd, home }).notices, []);
+});

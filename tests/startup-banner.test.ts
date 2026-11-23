@@ -414,15 +414,16 @@ test("delegated children never paint the startup banner", async (t) => {
 		Object.defineProperty(process.stdout, key, { configurable: true, writable: true, value });
 		t.after(() => descriptor ? Object.defineProperty(process.stdout, key, descriptor) : Reflect.deleteProperty(process.stdout, key));
 	}
-	let start: Function;
-	let shutdown: Function;
+	let start: Function | undefined;
+	let shutdown: Function | undefined;
 	startup({ on: (name: string, fn: Function) => {
 		if (name === "session_start") start = fn;
 		if (name === "session_shutdown") shutdown = fn;
 	}, registerCommand() {}, getCommands: () => [], getAllTools: () => [] } as unknown as ExtensionAPI);
 	t.after(() => shutdown?.());
 	let headers = 0;
-	await start!({}, { hasUI: true, cwd: "/fixture", ui: { setHeader: () => { headers++; } } });
+	// #3386: a child registers no hooks at all, so there is no session_start to call.
+	await start?.({}, { hasUI: true, cwd: "/fixture", ui: { setHeader: () => { headers++; } } });
 	t.mock.timers.tick(50);
 	assert.equal(headers, 0);
 });

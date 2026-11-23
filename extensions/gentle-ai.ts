@@ -18,6 +18,7 @@ import { DESTRUCTIVE_COMMAND_DENYLIST, GIT_GLOBAL_FLAGS_SRC, evaluateTomidevComm
 import { evaluateExecutionSurfaceTool } from "../lib/execution-surface-guard.ts";
 import { isHomeOrBroadUserDirectory, rejectUnscopedBoundedWriterDispatch } from "../lib/bounded-writer-admission.ts";
 import { VERIFIER_SETTLE_REMINDER_TYPE, createVerifierSettleReminders, finalAssistantText } from "../lib/verifier-settle-reminder.ts";
+import { trackCodexTurnContinuation } from "../lib/codex-turn-continuation.ts";
 import { isOddPhase, oddPhaseRegistry, ODD_PHASES } from "../lib/odd-phase.ts";
 import { shellEnabled } from "../lib/shell-bar.ts";
 import { resolveSessionWorktree } from "../lib/session-worktree-registry.ts";
@@ -6323,20 +6324,22 @@ function createGentleAiExtensionForTesting(
 		}
 	});
 
+	const codexFallback = trackCodexTurnContinuation(pi);
 	pi.on("agent_before_settle", (event, ctx) => {
-		if (permissionEnvironment[ENV_AGENTS_CHILD] === "1") return undefined;
-		const sessionKey = pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey);
-		if ((verifierSettleNamedRuns.get(sessionKey) ?? 0) > 0) return undefined;
-		if (event.outcome !== "completed") return undefined;
-		const reminder = verifierSettleReminders.beforeSettle(
-			sessionKey,
-			finalAssistantText(event.context.contextMessages),
-		);
-		if (reminder === undefined) return undefined;
-		return {
-			entries: [...event.entries, { type: "custom_message", customType: VERIFIER_SETTLE_REMINDER_TYPE, content: reminder, display: true }],
-			continue: true,
-		};
+		if (permissionEnvironment[ENV_AGENTS_CHILD] !== "1") {
+			const sessionKey = pendingReviewConsentSessionKey(ctx, pendingReviewConsentFallbackKey);
+			if ((verifierSettleNamedRuns.get(sessionKey) ?? 0) <= 0 && event.outcome === "completed") {
+				const reminder = verifierSettleReminders.beforeSettle(
+					sessionKey,
+					finalAssistantText(event.context.contextMessages),
+				);
+				if (reminder !== undefined) return {
+					entries: [...event.entries, { type: "custom_message", customType: VERIFIER_SETTLE_REMINDER_TYPE, content: reminder, display: true }],
+					continue: true,
+				};
+			}
+		}
+		return codexFallback(event, ctx);
 	});
 
 	pi.on("agent_settled", (_event, ctx) => {

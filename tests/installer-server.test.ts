@@ -297,6 +297,7 @@ test("/api/plan reports blockers with guidance and no profile change when alread
 });
 
 test("/api/plan names the found and required version of an older Tomidev Shell and how to resolve it", async () => {
+	const { version: releaseVersion } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 	const { host, port, login } = await start({ collect: async () => collected({
 		pi: { available: true, version: "1.2.4", usable: true },
 		shell: { available: true, version: "0.9.0", usable: false, global: true },
@@ -306,8 +307,8 @@ test("/api/plan names the found and required version of an older Tomidev Shell a
 		const view = await plan(port, await login());
 		assert.deepEqual(view.blockers.map((blocker: { code: string; tool: string }) => [blocker.code, blocker.tool]), [["incompatible-tool", "shell"]]);
 		assert.equal(view.blockers[0].guidance,
-			"Tomidev Shell 0.9.0 is installed globally with pnpm, but this installer needs 1.3.0 or newer. Nothing was replaced. " +
-			"Update it with `pnpm add -g git:github.com/TommiL90/td-shell#v1.3.0`, or remove it with `pnpm remove -g tomidev`, then select Check again.");
+			`Tomidev Shell 0.9.0 is installed globally with pnpm, but this installer needs ${releaseVersion} or newer. Nothing was replaced. ` +
+			`Update it with \`pnpm add -g git:github.com/TommiL90/td-shell#v${releaseVersion}\`, or remove it with \`pnpm remove -g tomidev\`, then select Check again.`);
 		assert.deepEqual(view.actions, []);
 	} finally {
 		await host.close("test");

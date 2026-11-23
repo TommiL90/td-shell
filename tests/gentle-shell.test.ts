@@ -7,7 +7,7 @@ import { join } from "node:path";
 import test, { after, afterEach, type TestContext } from "node:test";
 import { initTheme, type ExtensionAPI, type ExtensionContext, type SlashCommandInfo, type SourceInfo } from "@earendil-works/pi-coding-agent";
 import { CURSOR_MARKER, matchesKey, stripTerminalSequences as stripAnsi, TuiAltScreen, TuiMainScreen, VStack, visibleWidth, type Terminal, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
-import installGentleShell, { backgroundChangeRefreshesSettled, buildShellBarModel, createActiveProfileReader, changesShortcut, devBinaryCard, extractQueuedText, fetchCodexUsage, fetchNanUsage, loadFileDiff, shellGitRunner, openInExternalEditor, usageShortcut, GentlePromptEditor } from "../extensions/gentle-shell.ts";
+import installGentleShell, { backgroundChangeRefreshesSettled, buildShellBarModel, createActiveProfileReader, createFooterStatusMemo, changesShortcut, devBinaryCard, extractQueuedText, fetchCodexUsage, fetchNanUsage, loadFileDiff, shellGitRunner, openInExternalEditor, usageShortcut, GentlePromptEditor } from "../extensions/gentle-shell.ts";
 import { CODEX_USAGE_URL, NAN_QUOTA_URL, USAGE_SOURCE_EVENT, USAGE_SOURCE_SCHEMA } from "../lib/shell-usage.ts";
 import { bindSessionProfile, clearSessionProfileBinding, resetSessionProfileBindingsForTesting } from "../lib/session-profile-binding.ts";
 import { createVimEditorAdapter, isAuditedPiEditorVersion } from "../lib/vim-editor-adapter.ts";
@@ -21,7 +21,7 @@ import { CHANGE_STATUS, DIFF_MAX_BYTES, DIFF_MAX_LINES, DIFF_TOO_LARGE } from ".
 import { sidebarPart, sidebarState, type SidebarRail } from "../lib/shell-sidebar.ts";
 import { installSidebar } from "../lib/shell-sidebar-layout.ts";
 import { renderTodoCard } from "../lib/shell-todo.ts";
-import type { ShellBarTheme } from "../lib/shell-bar.ts";
+import { renderShellBar, type ShellBarTheme } from "../lib/shell-bar.ts";
 import { createGentleAiExtension } from "../extensions/gentle-ai.ts";
 import { isJobsSidebarSnapshot } from "../lib/jobs-sidebar-state.ts";
 import { chromeSurface, setChromeSurface } from "../lib/shell-panel.ts";
@@ -314,6 +314,72 @@ test("buildShellBarModel reads session, model, and footer data", () => {
 	assert.equal(built.costTotal, 0.75);
 	assert.equal(built.subscription, true);
 	assert.deepEqual(built.statuses, ["MCP: 3 servers enabled"]);
+});
+
+test("the context gauge uses the active model's reserve, then the ordinary reserve, then Pi's default", () => {
+	const { pi } = fakePi();
+	const { ctx } = fakeContext();
+	const model = ctx.model!;
+	ctx.getContextUsage = () => ({ contextWindow: 1_048_576, tokens: 524_288, percent: 50 });
+	Object.assign(ctx.sessionManager, { getLeafId: () => "same-leaf" });
+	let compaction: ReturnType<ExtensionAPI["getSettings"]>["compaction"] = {
+		reserveTokens: 209_715,
+		modelOverrides: { [`${model.provider}/${model.id}`]: { reserveTokens: 419_430 } },
+	};
+	pi.getSettings = () => ({ compaction });
+	const memo = createFooterStatusMemo({
+		pi, ctx, footerData: { getGitBranch: () => null, getExtensionStatuses: () => new Map(),
+			getAvailableProviderCount: () => 1, onBranchChange: () => () => {} },
+		usage: () => undefined, profile: () => undefined, jobs: () => undefined, review: () => undefined,
+		tracker: () => ({ model: { files: [], added: 0, deleted: 0, digest: "empty" } as never, unbornRoots: [] }),
+		visualSettings: () => undefined, cardStyle: () => undefined,
+	});
+	const context = () => renderShellBar(memo.model(), plainTheme, 160)[0].split(" ⟡ ").find(segment => segment.startsWith("ctx "));
+	assert.equal(context(), "ctx ▰▰▰▰▱▱▱▱ 50% (105k to compact)");
+	// Same model ID, different provider: the override no longer applies.
+	ctx.model = { ...model, provider: "openai" };
+	assert.equal(context(), "ctx ▰▰▰▰▱▱▱▱ 50% (315k to compact)");
+	compaction = { modelOverrides: { [`${ctx.model.provider}/${ctx.model.id}`]: { keepRecentTokens: 33_000 } } };
+	assert.equal(context(), "ctx ▰▰▰▰▱▱▱▱ 50% (508k to compact)");
+	compaction = { ...compaction, enabled: false };
+	assert.equal(context(), "ctx ▰▰▰▰▱▱▱▱ 50% (compact off)");
+});
+
+test("invalid or unreadable compaction settings leave the context gauge usable without guessing a threshold", () => {
+	const { pi } = fakePi();
+	const { ctx } = fakeContext();
+	const footerData = { getGitBranch: () => null, getExtensionStatuses: () => new Map(),
+		getAvailableProviderCount: () => 1, onBranchChange: () => () => {} };
+	const modelKey = `${ctx.model!.provider}/${ctx.model!.id}`;
+	const context = () => renderShellBar(buildShellBarModel(pi, ctx, footerData), plainTheme, 160)[0].split(" ⟡ ").find(segment => segment.startsWith("ctx "));
+	for (const compaction of [
+		{ reserveTokens: -1, modelOverrides: { [modelKey]: { reserveTokens: 4000 } } },
+		{ reserveTokens: 4000, modelOverrides: { [modelKey]: { reserveTokens: 1.5 } } },
+		{ reserveTokens: 4000, modelOverrides: { [modelKey]: { keepRecentTokens: "bad" } } },
+		{ modelOverrides: { [modelKey]: null } },
+		{ enabled: "false" },
+	]) {
+		pi.getSettings = () => ({ compaction } as ReturnType<ExtensionAPI["getSettings"]>);
+		assert.equal(context(), "ctx ▰▰▰▰▱▱▱▱ 45% (? to compact)");
+	}
+	pi.getSettings = () => { throw new Error("settings unavailable"); };
+	assert.equal(context(), "ctx ▰▰▰▰▱▱▱▱ 45% (? to compact)");
+});
+
+test("the context gauge clamps headroom to zero at and above Pi's strict compaction boundary", () => {
+	const { pi } = fakePi();
+	pi.getSettings = () => ({ compaction: { reserveTokens: 419_430 } });
+	const { ctx } = fakeContext();
+	const footerData = { getGitBranch: () => null, getExtensionStatuses: () => new Map(),
+		getAvailableProviderCount: () => 1, onBranchChange: () => () => {} };
+	for (const [tokens, remaining] of [[629_145, 1], [629_146, 0], [629_147, 0]]) {
+		ctx.getContextUsage = () => ({ contextWindow: 1_048_576, tokens, percent: tokens / 1_048_576 * 100 });
+		const context = renderShellBar(buildShellBarModel(pi, ctx, footerData), plainTheme, 160)[0].split(" ⟡ ").find(segment => segment.startsWith("ctx "));
+		assert.equal(context, `ctx ▰▰▰▰▰▱▱▱ 60% (${remaining} to compact)`);
+	}
+	ctx.getContextUsage = () => ({ contextWindow: 1_048_576, tokens: null, percent: null });
+	const afterCompaction = renderShellBar(buildShellBarModel(pi, ctx, footerData), plainTheme, 160)[0];
+	assert.match(afterCompaction, /ctx ▱▱▱▱▱▱▱▱ \?% \(\? to compact\)/);
 });
 
 test("buildShellBarModel shortens the home directory and hides effort for non-reasoning models", () => {
