@@ -87,40 +87,6 @@ surfaces, 5 are already applied, 8 apply cleanly and 70 need adaptation.
    Builtin lanes, tracking and delivery are defaults where the project leaves those aspects undefined,
    not mandatory competing policies. No new per-project adapter file.
 
-## What conflicts today (to remove or replace)
-
-- ODD work-unit commits (hardcoded exception) → never commit without explicit request.
-- `odd/tasks/<feature>.md` hardcoded (`lib/bounded-writer-admission.ts`,
-  `lib/design-handoffs.ts`, `assets/orchestrator-memory.md`) → use
-  `.agents/designs/features/<feature>/`.
-- ODD small/large sizing → Lean lanes Direct / Checks-only / Full Lean.
-- RDD native review (default on; failed with `lens_context_budget_exceeded` on a big
-  branch) → off; review is `requesting-code-review` on explicit request.
-- Subagents only from `.pi/agents` and `.pi/subagents` (`lib/agents-config.ts`) →
-  also load `.agents/agents/*.md`.
-
-## MVP backlog (value/cost order)
-
-1. Commit/publish guard: block commit/push without explicit request; run
-   `private_harness_guard.py` before commit (replaces `.agents/hooks/gate.sh`, which
-   does not run in Pi).
-2. Subagents from `.agents/agents/` so reviewer/tester are real independent reviewers.
-3. Lane router: load `tlc-spec-lean` only for Checks-only / Full Lean.
-4. Engram feature index `features/<feature>/state` (already written into each
-   repo `AGENTS.md`), enforced by the shell.
-5. Exploration budget (reuse gentle-shell's idea; most complex).
-
-Keep `gentle-engram` for memory (separate package; confirm it works without gentle-pi).
-
-## Before writing code (spike)
-
-- Read Pi docs: extensions, packages, subagents, `.pi/APPEND_SYSTEM.md`.
-- Map which gentle-shell modules to keep, strip, or replace (it is large:
-  `extensions/gentle-ai.ts` alone is 12k+ lines).
-- Upstream-sync strategy: **decided 2026-11-16** — no merges or rebases; per-commit
-  opt-in porting through `scripts/upstream-triage.mjs`. See "Status: independent
-  project".
-
 ## Strategy (decided 2026-11-08)
 
 Work layer by layer through gentle-shell, deciding KEEP / CHANGE / REMOVE per feature
@@ -286,48 +252,3 @@ tour-operation references, not product knowledge; consolidate reusable explanati
 docs rather than introducing a new knowledge system or injecting all docs into every prompt.
 User: "quitala"; clarification: "pero manten el contexto para que sepas como funciona algo de tomidev si me olvido".
 No commits requested.
-
-## Spike findings (2026-11-08)
-
-Pi core (pi-coding-agent 1.5.0 docs):
-- Package = `package.json` `pi` field (extensions/skills/prompts/themes); local install
-  `pi install ./path` (loaded in place); settings can filter resources (`!glob`, `-path`).
-- Enforcement: `pi.on("tool_call")` → `{ block: true, reason }` (bash command string
-  only; wrappers/scripts bypass it, so real git safety also needs git hooks).
-  `user_bash` covers `!` commands.
-- Prompt: `before_agent_start` mutates `event.systemPromptOptions` (`sections`,
-  `selectedTools`, `appendSystemPrompt`, `contextFiles`, `skills`) or forces a prompt.
-  `.pi/SYSTEM.md` replaces, `.pi/APPEND_SYSTEM.md` appends; AGENTS.md/CLAUDE.md load from
-  cwd + parents.
-- No native subagents in core (example spawns `pi` subprocesses). Context hooks:
-  `context`, `before_provider_request`, `session_before_compact`, `ctx.getContextUsage()`.
-
-This repo (gentle-pi 4.7.0):
-- Prompt injected at `extensions/gentle-ai.ts:12533` (`before_agent_start`) via
-  `buildGentlePrompt` (`:1602`) + `assets/orchestrator*.md` + review contract (`:1477`);
-  other appenders: gentle-todo (`:374`), gentle-design, gentle-guide, skill-registry,
-  gentle-agents. Big token cost also from ~9 `gentle_review*` + ~8 orchestrator tool schemas.
-- Subagents: `extensions/gentle-agents.ts` (3.3k lines, imports ~68 lib modules; each
-  child is `pi --mode rpc`). Loader `lib/agents-config.ts:208-236` → add
-  `.agents/agents` roots there.
-- Guards: `gentle-ai.ts:12776-12868` tool_call chain; `GUARDED_COMMAND_KEY` (`:1724`) has
-  push but not commit; commit behavior is prompt-only. `child-safety.ts` is generic.
-- ODD/RDD coupling: `odd/tasks` in bounded-writer-admission, design-handoffs,
-  design-canvas-server, verifier-admission; ~40 `lib/review-*.ts`; `contracts/`.
-- postinstall downloads the Go `gentle-ai` binary (needed only for RDD).
-- gentle-engram is a separate package (`pi install npm:gentle-engram`), not a dependency.
-- Extensions to strip: gentle-guide, gentle-music, gentle-program-identity,
-  gentle-star-prompt, gentle-voice, startup-banner. Replace: gentle-ai, gentle-design,
-  gentle-shell (branding). Keep the rest.
-
-## Resume the original conversation
-
-The design conversation happened in a gentle-shell session started in
-`harpia-front` (session id `01a1b64c-ddc2-7359-a1ef-7f1e663ca50d`). From this
-directory:
-
-- Fresh, cheap start (recommended): `gentle-shell` → it loads `AGENTS.md`, this file,
-  and Engram project `tomidev-shell`.
-- Full history copied into this directory:
-  `gentle-shell --fork 01a1b64c-ddc2-7359-a1ef-7f1e663ca50d`
-  (Pi `--fork <path|id>`; the copy carries ~150k tokens of context).

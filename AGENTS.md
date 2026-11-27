@@ -3,8 +3,7 @@
 Independent project. It started as a fork of gentle-shell, but it does **not** track it:
 no upstream merges, no rebases, no batch integrations.
 
-Before any work, read `TOMIDEV.md` (goal, decisions, conflicts to remove, MVP backlog,
-next step). Engram project: `tomidev-shell` (`.engram/config.json`); search topic
+Before any work, read `TOMIDEV.md` (goal and binding decisions). Engram project: `tomidev-shell` (`.engram/config.json`); search topic
 `tomidev-shell/fork-plan` for context.
 
 ## Porting from gentle-shell
