@@ -1,8 +1,10 @@
 # Independent quality review
 
 Normal checks-only/full Lean closure needs one fresh Verifier, distinct from every implementer.
-Sensitive auth/roles/tenant/persistence/destructive or broad cross-repo contract changes additionally
-need two fresh read-only reviewers, distinct from the author, Verifier and each other:
+Sensitive changes (risk rubric in SKILL.md: altered authorization/isolation decisions,
+schema/migrations, destructive behavior or breaking/hard-to-reverse cross-repo contract changes)
+additionally need two fresh read-only reviewers, distinct from the author, Verifier and each other.
+Additive work that relies on unchanged policies is bounded and needs only the Verifier:
 
 - Test reviewer: applicable repository test skill; assertions, negative boundaries, fixtures/doubles,
   runner selection and meaningful discrimination. Reuse actual command evidence when current.

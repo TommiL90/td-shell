@@ -1,6 +1,6 @@
 ---
 name: tlc-spec-lean
-description: Proportional feature delivery with approved intent, frozen observable checks, implementation and independent verification. Use for complex or sensitive work, checks-only bounded behavior, or explicit Lean invocation. Direct trivial work uses focused verification without feature artifacts.
+description: Proportional feature delivery with approved intent, frozen observable checks, implementation and independent verification. Use for complex or sensitive work, checks-only agreed, compatible behavior, or explicit Lean invocation. Direct trivial work uses focused verification without feature artifacts.
 license: CC-BY-4.0
 metadata:
   author: Tech Leads Club; tomidev adaptation
@@ -17,11 +17,29 @@ surface. When this skill is selected by the project or user, its lifecycle, arti
 
 - **Direct:** clear, reversible copy/style/docs/mechanical edits or a surgical fix with one obvious
   proof. State scope, implement, run focused checks. No plan, mutation quota or feature review.
-- **Checks-only:** bounded behavior with agreed contract and several observable obligations.
-  Write checks.md with Intent; skip plan.md. Build and independently verify that scope.
-- **Full Lean:** unclear requirements, architectural choices, new workflows, cross-repo contracts,
-  auth/tenant/permissions, persistence/schema or destructive behavior. Plan → Checks → Build → Verify.
-  Explicit Lean invocation follows its requested phases. File count never decides the lane.
+- **Checks-only:** agreed behavior and a compatible change with several observable obligations,
+  even across repos. Write checks.md with Intent; skip plan.md. For a shared interface, record the
+  contract briefly in checks.md and prove both sides. Build and independently verify that scope.
+- **Full Lean:** unclear requirements, unresolved contract or architectural decisions, new workflows,
+  breaking cross-repo changes, a change to who may see or edit something (auth/tenant/permissions),
+  persistence/schema or hard-to-reverse destructive behavior. Plan → Checks → Build → Verify.
+  Explicit Lean invocation follows its requested phases. File or repo count never decides the lane.
+- A new field or input gated by an existing role/tenant check, with a default that preserves current
+  behavior, does not change permissions. Choose the lane before writing any plan and reassess it
+  when a clarification changes risk or scope. When a bounded look cannot tell whether a Full Lean
+  trigger applies, choose Full Lean and say why.
+
+Decide the lane and the review risk before writing artifacts, and record both on one line at the
+top of plan.md (or of checks.md Intent for Checks-only): `**Lane**: <lane> · **Risk**:
+bounded|sensitive - <one-line reason>`. The Verifier may challenge that choice.
+
+- **sensitive:** the change alters an authorization or isolation *decision* (guards, role or
+  tenant/group policies, filters, who may access a field), a schema/migration, destructive
+  behavior, or a breaking or hard-to-reverse cross-repo contract change.
+- **bounded:** everything else in Checks-only/Full Lean, including additive changes that rely on
+  unchanged policies (a non-secret field in an existing projection, a new optional input).
+- When unsure between the two, choose sensitive and say why.
+- Checks-only is always bounded: every sensitive trigger is also a Full Lean trigger.
 
 One adequate approved design is enough. Existing user authorization carries forward; do not reopen
 settled decisions. Ask only about material unresolved product/design decisions or explicit gates.

@@ -122,6 +122,7 @@ test("AC5: the high-risk list lives once in the core, native tier wins, unclear 
 		// gentle-shell#1731 T10: items 1 and 3 cover changing or breaking existing things, not adding.
 		"rewriting or deleting stored data, format changes, writing data without validation; not saving new records",
 		"(2) security",
+		"; not gating new fields by existing checks",
 		"(3) changing or removing contracts others already consume",
 		"; not adding a flag, command or optional field",
 		"(4) concurrency",
