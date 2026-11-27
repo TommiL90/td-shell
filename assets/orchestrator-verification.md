@@ -13,11 +13,11 @@ Project workflow, artifact formats, acceptance criteria and delivery gates are a
 | Lane and risk | Verification after the writer returns |
 |---|---|
 | Direct, `Risk: none` | Writer self-verification and the spot check stand; no separate verifier. |
-| Checks-only, `Risk: none` | Writer self-verification against the `checks.md` C# items and the spot check stand; no separate verifier. |
+| Checks-only, `Risk: none` | Writer self-verification, spot check and one independent `gentle-ai-verify` at closure; else INCOMPLETE. |
 | Any lane with a named high-risk item (`Risk: item N`) | Writer self-verification plus one independent `gentle-ai-verify` run against `checks.md`, after the change's own checks. |
 | Full Lean | Independent `gentle-ai-verify` reports PASS on every `checks.md` C# item before closure; otherwise the feature is INCOMPLETE. |
 
-The independent verifier runs only for a named high-risk item or Full Lean closure: never for size, for the model or effort that wrote the change, or for a worker's summary alone. A named item comes from the Risk line or a feature-document task line (runtime admits its launch on a `Risk: item N` line or sentence, a feature-document task line, or past the context backstop).
+The independent verifier runs only for a named high-risk item or Checks-only / Full Lean closure: never for size, for the model or effort that wrote the change, or for a worker's summary alone. A named item comes from the Risk line or a feature-document task line (runtime admits its launch on a `Risk: item N` or `Closure: <lane>` line or sentence, a feature-document task line, or past the context backstop).
 
 ## Judges and consensus loop
 

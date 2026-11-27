@@ -165,3 +165,36 @@ test("S2/S3/S4: delegated verification keeps actual risk, independent proof and 
 	assert.match(docs, /human can explicitly request one new bounded attempt/);
 	assert.match(docs, /does not permit automatic retries, override a denial, bypass consent/);
 });
+
+// User decision 2026-11-27: Checks-only and Full Lean closure require the independent verifier even with
+// `Risk: none`, also in projects whose tracking has no feature-document task line.
+test("closure: a Closure line naming Checks-only or Full Lean admits the verifier", (t) => {
+	const root = workspace(false);
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	for (const task of [
+		"Verify the feature.\nClosure: Checks-only\nRisk: none",
+		"Verify the feature.\n- Closure: Full Lean (all C# items)",
+		"All tasks are done. Closure: Full Lean.",
+	]) {
+		assert.equal(rejectUnriskedVerifierLaunch({ agent: "gentle-ai-verify", task }, { root, contextUsage: quiet }), undefined, task);
+	}
+	const viaContext = { agent: "gentle-ai-verify", task: "Verify the feature.", context: "Closure: Checks-only" };
+	assert.equal(rejectUnriskedVerifierLaunch(viaContext, { root, contextUsage: quiet }), undefined, "the context carries the line");
+});
+
+test("closure: other lanes and mentions inside prose stay rejected, and the rejection names the declaration", (t) => {
+	const root = workspace(false);
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	for (const task of [
+		"Verify it.\nClosure: Direct",
+		"Verify it.\nClosure: none",
+		"Verify it.\nDo not write Closure: Full Lean here.",
+		"Verify it.\nClosure: Full Leanish",
+		"Verify the Checks-only lane.",
+	]) {
+		const denied = rejectUnriskedVerifierLaunch({ agent: "gentle-ai-verify", task }, { root, contextUsage: quiet });
+		assert.ok(denied?.block, task);
+		assert.match(denied.reason, /`Closure: Checks-only` or `Closure: Full Lean`/);
+	}
+});
+

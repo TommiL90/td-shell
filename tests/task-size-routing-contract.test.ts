@@ -100,8 +100,8 @@ test("AC4: each mechanism turns on only by its own trigger and size is re-evalua
 		"6. **Incident rule**",
 		"7. **Context backstop**",
 		"open product or design decision",
-		// Verification by named risk: rule 3 names the escalated high-risk item.
-		"named high-risk item (on Full Lean lane or when risk is high)",
+		// Verification: a named high-risk item, or lane closure (user decision 2026-11-27).
+		"a named high-risk item, or Checks-only / Full Lean closure",
 		"never by file count",
 		// gentle-shell#1731: the writer fires on reasons, not on size alone.
 		"never by file count or a large task alone",

@@ -108,18 +108,19 @@ test("T24/L49: configured per-agent model routing still applies to writers launc
 	);
 });
 
-// Verification by named risk: only a named high-risk item adds the independent verifier.
+// Verification: a named high-risk item, or Checks-only / Full Lean closure, adds the independent verifier
+// (user decision 2026-11-27; closure follows tlc-spec-lean).
 test("AC4: verification stays risk-gated and the writer reasons never include risk", () => {
 	assert.ok(
 		core.includes(
-			"3. **Verification rule** — only a named high-risk item (on Full Lean lane or when risk is high) → independent `gentle-ai-verify`; else inline; runtime admission, gates/overengineering: `orchestrator-verification.md`.",
+			"3. **Verification rule** — a named high-risk item, or Checks-only / Full Lean closure → independent `gentle-ai-verify`; else inline; runtime admission, gates/overengineering: `orchestrator-verification.md`.",
 		),
 		"core Verification rule changed",
 	);
 	assert.ok(
 		delegation.includes(
-			// S9 canon change (gentle-ai 6b9a71ef): only a named high-risk item adds the verifier.
-			"3. **Verification rule** (Risk line): only a change whose Risk line names a high-risk item (Task Size) gets an independent `gentle-ai-verify` run after the change's own checks, as rarely as possible; otherwise whoever made the change runs its focused test and suite inline, small tasks included.",
+			// S9 canon change (gentle-ai 6b9a71ef), extended with lane closure.
+			"3. **Verification rule** (Risk line): only a change whose Risk line names a high-risk item (Task Size), or a Checks-only or Full Lean closure, gets an independent `gentle-ai-verify` run after the change's own checks, as rarely as possible; otherwise whoever made the change runs its focused test and suite inline, small tasks included.",
 		),
 		"lazy Verification rule changed",
 	);
@@ -127,6 +128,8 @@ test("AC4: verification stays risk-gated and the writer reasons never include ri
 		assert.ok(!/high risk|high-risk|verify/i.test(text), `${label} mixes risk or verification into the writer reasons`);
 	}
 	assert.ok(!writer.includes("(1) data or irreversible effects"), "the writer module restates the high-risk list");
+	assert.match(read("assets/orchestrator-verification.md"), /\| Checks-only, `Risk: none` \|[^\n]*independent `gentle-ai-verify` at closure[^\n]*INCOMPLETE/);
+	assert.match(read("assets/orchestrator-memory.md"), /`feature\.md` inside it is the specification subagents read by reference/);
 });
 
 // T3 (S5-S7, AC5): the parallel review protocol lives in the lazy verification
@@ -237,9 +240,10 @@ test("T11/S4: the parent hands verify the whole spec, authorizes its probes and 
 test("AC4/S4: the normative verification rule text is unchanged by the review protocol", () => {
 	const normative = sectionFrom(verification, "## Verification rule (normative)");
 	// Re-pinned on purpose: the runtime admission now also accepts a `Risk: item N` sentence (verifier-admission.ts).
+	// Re-pinned on purpose: Checks-only closure now requires the independent verifier (user decision 2026-11-27), and admission accepts a `Closure:` line.
 	assert.equal(
 		createHash("sha256").update(normative).digest("hex"),
-		"34b9228c48a2a0eac0b044340cc712243ac8414a65733015e0cf01b18c0091d8",
+		"fed2bec2ea2734167a0b29fb9af3c9123d79f3af604910edd86d34c4da797f09",
 		"the normative Verification rule section changed",
 	);
 	assert.ok(verification.includes("or a delegated writer returns"), "the module must still load when a delegated writer returns");
