@@ -26,7 +26,7 @@ Task size decides tracking and risk, never who writes. A task is **small** when 
 
 One writer per unit of behavior: its code, tests and docs together, never split across writers, and never a unit launched while the unit it depends on is still running. Derive a nonempty `## Allowed edit surfaces` for every launch — narrow repository-relative paths or globs, never `.`, a bare repository root, or an absolute path — and never ask the human to author it. Without a feature document, the writer prompt carries the user's request verbatim. Handoff, launch, edit-surface and background rules: `orchestrator-full-delegation-card.md`.
 
-Two or more independent units with disjoint surfaces launch together in one turn; units that need the same file run one at a time. The parent owns git: writers never commit, push, or run repository-wide formatters and installs.
+Two or more independent units with disjoint surfaces launch together in one turn; units that need the same file run one at a time. Continue a progressing worker (`subagent_continue`), never a new worker per fix. The parent owns git: writers never commit, push, or run repository-wide formatters and installs.
 
 ## Mechanisms
 

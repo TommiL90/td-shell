@@ -29,11 +29,7 @@ Code review is `requesting-code-review` and runs only on explicit request or at 
 
 ## Frontend and in-browser verification
 
-For web frontend code and UI components, prefer observed in-browser verification with `ego-browser` (Ego Lite) over simulated DOM alone. When a local dev server is available:
-1. Ensure the dev server is active or start it in background.
-2. Open the local route (`localhost:<port>`).
-3. Take snapshots/screenshots and check console errors to verify visual and interactive behavior.
-4. Cite observed browser state in the verification result.
+For web frontend code and UI components, prefer observed in-browser verification with `ego-browser` (Ego Lite) over simulated DOM alone: with the local dev server running (start it in background if needed), open `localhost:<port>`, take screenshots, check console errors, and cite the observed browser state in the verification result.
 
 ## Verifier preparation failure
 
@@ -51,4 +47,4 @@ On overengineering warnings, remove or collapse optional artifacts and checks. S
 2. **Independent verify per unit**, once, after its final self-review (never per worker cycle or retry), in parallel when several finish together, only when that unit carries a named item from the high-risk list in Task Size (its Risk line or feature-document task line), never inferred from the worker's summary alone. Inline code over several deliveries of one feature: one verify at the feature's end.
 3. **Seam check**: after parallel units finish, one inline full-suite command (the parent spot check) catches seams between units.
 4. **Verify handoff**: the whole feature document, the assigned unit and its linked `S#` plus affected interactions, the baseline commit, and the probe command forms (tests, CLI, typecheck) for probes on isolated state in a fresh `mktemp -d` scratch copy, never just "read-only"; the runtime removes each subagent's own TMPDIR, which holds that copy; `gentle-ai-verify` holds the checklist. Future or unrelated requirements are out of scope, not unmet; final feature verification covers every `S#`. Resolve every in-scope unmet item before closing the unit; the writer commits its probes as regression tests.
-5. **One correction**: verify blockers get one correction batch that fixes every reported blocker, then one re-verify limited to those blockers, never a new full sweep. Blockers still open after that stop as one **Needs your decision**. Advisories never start a correction. A second correction runs automatically only when the recheck shows the same blocker still failing; a new finding never earns one. A `partial` or `blocked` writer report gets only this correction, never an extra verify run beyond the risk tier's verifier; partial, blocked, unavailable, or exhausted proof left after it becomes that one **Needs your decision**.
+5. **One correction**: verify blockers get one correction batch that fixes every reported blocker, sent to the same writer (`subagent_continue`), never a new worker per fix, then one re-verify limited to those blockers, never a new full sweep. Blockers still open after that stop as one **Needs your decision**. Advisories never start a correction. A second correction runs automatically only when the recheck shows the same blocker still failing; a new finding never earns one. A `partial` or `blocked` writer report gets only this correction, never an extra verify run beyond the risk tier's verifier; partial, blocked, unavailable, or exhausted proof left after it becomes that one **Needs your decision**.
