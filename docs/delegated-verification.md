@@ -18,7 +18,7 @@ After a writer returns, the parent re-runs one reported command as a spot check.
 | Lean brief (a named high-risk item is at least this) | The same, plus one independent `gentle-ai-verify` review at closure against `request.md`, then one fix pass |
 | Lean plan | The same, against `request.md` and the approved `plan.md`. Without the review, the feature is INCOMPLETE |
 
-Size and the writer's model or effort never add a verifier. Functional checks still run. Code review uses `requesting-code-review` only on request, with relevant read-only lenses selected by the orchestrator. It never replaces the Lean review or authorizes delivery. See [review in Tomidev Shell](readme-reference.md#review-in-tomidev-shell) for lenses and the blind-judge consensus loop.
+Size and the writer's model or effort never add a verifier. Functional checks still run. Code review uses `requesting-code-review` on request or at its three automatic points, always reported, with relevant read-only lenses selected by the orchestrator. It never replaces the Lean review or authorizes delivery. See [review in Tomidev Shell](readme-reference.md#review-in-tomidev-shell) for lenses and the blind-judge consensus loop.
 
 ## Verifier preparation
 

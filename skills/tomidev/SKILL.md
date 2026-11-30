@@ -43,7 +43,7 @@ Use it only in Lean plan, when the plan is difficult or ambiguous, whatever its 
 - **gentle-ai-worker**: Scoped writer restricted to allowed surfaces and `.agents/designs/features/`. Uses test-first on the project's acceptance criteria (`request.md` or `plan.md` in the fallback). Never commits or pushes.
 - **gentle-ai-verify**: Read-only independent reviewer. Runs the one review at Lean closure against project criteria (`request.md` and `plan.md` in the fallback).
 - **jd-judge-a & jd-judge-b**: Independent blind judges for difficult or ambiguous plans.
-- **review-risk, review-readability, review-reliability, review-resilience**: Specialized review lenses for code reviews the user asks for, selected by consequence.
+- **review-risk, review-readability, review-reliability, review-resilience**: Specialized review lenses for `requesting-code-review`, selected by consequence. The report always says whether that review ran.
 - **review-refuter**: Independent read-only refuter. Judges the Critical and Important findings of a code review (corroborated, refuted, inconclusive) before the orchestrator corrects anything.
 
 ## Strict Safety Constraints

@@ -28,7 +28,7 @@ The primary-session prompt uses ODD as fallback defaults for undefined aspects. 
 - **Research:** optional research addresses a named uncertainty. Establish problem, intended outcome, constraints, and current evidence; inspect code and adapt depth to consequence, not fixed questionnaires or rounds. The parent asks one focused product question only when needed, then waits; workers return gaps. Use available authorized documentation/web tools, prefer primary sources, and attribute claims to URLs/code locations. Distinguish facts, assumptions, contradictions, freshness, and gaps; return a recommendation, tradeoffs, open questions, and implementation implications. Forward these instructions to a fresh general worker. Unavailable evidence pauses only unsafe dependent decisions. Research stays read-only; a brief proposal is needed only for a real decision.
 - **Assumptions:** at most one scoped independent read-only challenge for a high-consequence unproven premise, including a small security-critical change. Deterministic failures need fixes, not debate.
 - **TDD:** use test-first for runnable deterministic behavior with a clear expected result: observe RED for the intended reason, then GREEN and focused refactoring. Preserve touched behavior and forward the exact authorized runner. Passive documentation or an unavailable runner needs a specific exception and proportionate structural or functional verification; never invent proof.
-- **Checks:** functional checks run per task; a TODO checkbox never triggers a review cycle. Use `requesting-code-review` only on request. Lean work gets one independent review per feature.
+- **Checks:** functional checks run per task; a TODO checkbox never triggers a review cycle. `requesting-code-review` runs on request or at its three automatic points, and the report says whether it ran. Lean work gets one independent review per feature.
 - **Delivery:** resolve the `delivery` skill by name. Commit only when asked, usually after code review. Recommend a split only when `diff_budget` reports >400 production lines and >=2 independent units. Give one concise recommendation, not a menu or automatic chain. Keep coherent behavior with tests/docs and follow the destination repository's policy. No recommendation authorizes staging, commits, push, PR creation, or merge.
 
 ```mermaid
@@ -171,7 +171,7 @@ Tomidev is a coding-agent harness that explores, implements authorized changes, 
 | **Skill discovery registry**   | Maintains a shared disk index and a separate Pi session-effective view for selecting and delegating exact skill paths. |
 | **Skill creation workflow**    | Provides the `gentle-ai-skill-creator`/`gentle-ai-skill-improver` skills, `/skill-creation` prompt, and packaged style guide for LLM-first skills. |
 | **Delivery guidance** | Commits only on request, usually after code review; one measured split recommendation when warranted. |
-| **Code review and verification** | Selected read-only review lenses, only on request; judges for difficult or ambiguous plans; and one independent review at Lean closure. |
+| **Code review and verification** | Selected read-only review lenses, on request or at three automatic points, always reported; judges for difficult or ambiguous plans; and one independent review at Lean closure. |
 | **Runtime safety**             | Blocks destructive shell commands (quoted data such as `echo "rm -rf /"` is not an operation), asks you to confirm every git commit or push in one dialog that names the exact command and repository, in every permission mode (headless and child sessions cannot approve one), asks for confirmation for sensitive operations, and blocks direct read/write/edit/grep/find/ls access to sensitive paths (the guard checks the tool's `path` input, so a search scoped to a directory still reads whatever that directory contains, and bash is not covered). Blocks writing a test file that reads git history at a literal commit or points `TMPDIR` inside the working directory (including a relative path such as `.tmp`, `./.tmp`, or `tmp/x`), in the primary session and in subagents. |
 
 ### Commit and push confirmation
@@ -761,7 +761,7 @@ Typical flow:
 1. **Install and inspect.** Install `tomidev`, open Pi in the target repository, then run `/td:status` or `/td:doctor`.
 2. **Use ODD.** Explore and clarify proportionately; track large work in one feature document with a full Engram recovery copy.
 3. **Build with evidence.** One focused writer implements authorized scope using the forwarded TDD mode/source/runner. Enabled TDD requires observed RED → GREEN → REFACTOR; disabled still runs functional checks. Test presence is not activation.
-4. **Review once.** Lean work gets one independent review and one fix pass. Use `requesting-code-review` only on request, with lenses selected by the orchestrator.
+4. **Review once.** Lean work gets one independent review and one fix pass. `requesting-code-review` is separate: it runs on request or at its three automatic points, and the report says whether it ran.
 5. **Deliver only as requested.** Never stage, commit, or push without the user's explicit request; follow the `delivery` skill and repository policy.
 
 > **Report observed proof, not an agent's assurance.** Reviewers inspect the diff read-only; the verifier checks obligations independently. Dangerous-command safety, human consent, and repository delivery policy remain binding.
@@ -827,7 +827,7 @@ The names are short because Unix socket paths created under `TMPDIR` are limited
 
 ### Review in Tomidev Shell
 
-Run `requesting-code-review` only on explicit request. The one Lean review is the final checkpoint. The orchestrator selects independent read-only lenses for the touched surface:
+`requesting-code-review` is separate from the one Lean review. It runs on request. It may also run on its own, when the risk justifies it, as a Lean feature closes, before a merge, or after a complex, risky correction. Where a project makes it manual, it is only suggested. The report always says `Code review: run`, with the reviewed range and verdict, or `Code review: not run`, with the reason, so you do not repeat it by hand. An unchanged diff is never reviewed twice. The orchestrator selects independent read-only lenses for the touched surface:
 
 | Lens | Focus |
 | --- | --- |

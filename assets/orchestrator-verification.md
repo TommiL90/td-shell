@@ -24,7 +24,7 @@ Use judges only in Lean plan, and only when the plan is difficult or ambiguous: 
 
 ## Review lenses
 
-Code review is `requesting-code-review` and runs only on explicit request. The one Lean review is the final checkpoint: never add or offer lenses at closure. When asked, select lenses by consequence and dispatch each as an independent read-only reviewer with the reviewed range and intent. Findings are never applied automatically, and the orchestrator never rejects a Critical or Important finding alone: `review-refuter` judges them first, then one correction and one scoped recheck, as the skill defines. A lens never replaces the Lean review or a functional check.
+Code review is `requesting-code-review`, separate from the Lean review and never per task. It runs on request. It may also run on its own, when the risk justifies it, as a Lean feature closes (after its fix pass), before a merge, or after a complex, risky correction. Where the project makes it manual, only suggest it. Never repeat it on an unchanged diff; after changes, review only those. Its own correction and recheck never start another. Always report its `Code review:` line. Select lenses by consequence and dispatch each as an independent read-only reviewer with the reviewed range and intent. Findings are never applied automatically, and the orchestrator never rejects a Critical or Important finding alone: `review-refuter` judges them first, then one correction and one scoped recheck, as the skill defines. A lens never replaces the Lean review or a functional check.
 
 ## Frontend and in-browser verification
 

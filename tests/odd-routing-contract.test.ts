@@ -104,7 +104,7 @@ test("assumption challenge and task checks do not activate or duplicate code rev
 		"high-consequence unproven premise",
 		"Deterministic failures need fixes",
 		"Run applicable functional checks per task; a TODO checkbox never triggers a review or verifier run.",
-		"Code review (`requesting-code-review`) runs only on explicit request, never per task update",
+		"Code review (`requesting-code-review`) runs on request or at the points in `orchestrator-verification.md`, never per task update",
 		"Checklists grant no approval and never skip an existing delivery gate.",
 	]);
 });

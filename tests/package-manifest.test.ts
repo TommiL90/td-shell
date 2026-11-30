@@ -1996,7 +1996,7 @@ test("consensus skill contract has metadata version 1.0", () => {
 test("technical reference documents Tomidev code review, consensus and independent verification", () => {
 	for (const path of ["README.md", "docs/readme-reference.md"]) {
 		const reference = readFileSync(join(PACKAGE_ROOT, path), "utf8");
-		for (const clause of ["requesting-code-review", "final checkpoint", "review-risk", "review-readability", "review-reliability", "review-resilience", "blind judges", "3 rounds", "Lean plan", "gentle-ai-verify", "INCOMPLETE"]) {
+		for (const clause of ["requesting-code-review", "Code review: run", "Code review: not run", "review-risk", "review-readability", "review-reliability", "review-resilience", "blind judges", "3 rounds", "Lean plan", "gentle-ai-verify", "INCOMPLETE"]) {
 			assert.ok(reference.includes(clause), `${path} missing review clause: ${clause}`);
 		}
 		assert.doesNotMatch(reference, /gentle_review|\bRDD\b|Judgment Day/);

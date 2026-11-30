@@ -260,8 +260,13 @@ Supersedes the lane, checks/proofs/mutations, Full Lean closure and judge rules 
 - `tlc-spec-lean` follows upstream 3.2.0, without automatic commits (see its `UPSTREAM.md`).
 - Levels are Direct, Lean brief and Lean plan. They depend on what is undecided, risk and whether the
   request plus `git diff` is enough to finish, never on counts. Project levels take precedence.
-- Lean work gets one independent review per feature and one fix pass. Review lenses, extra reviewers and
-  a second review run only when the user asks.
+- Lean work gets one independent review per feature and one fix pass. Extra Lean reviewers and a second
+  Lean review run only when the user asks.
+- `requesting-code-review` is separate. It may run on its own when a Lean feature closes, before a merge,
+  or after a complex, risky correction. The report always says whether it ran, so the user does not
+  repeat it. Where a project makes it manual, the shell only suggests it. User: "Puede activarse sola al
+  cerrar una feature, antes de un merge o tras una corrección compleja y arriesgada pero indicar que se
+  corrió para no ejecutar el usuario uno manual nuevamente".
 - Judges review a Lean plan only when it is difficult or ambiguous, before the user approves it, and stop
   at consensus. User: "mantener hasta 3 rondas pero depennde de la dificultad y/o ambiguedad de la tarea".
 - Verifier admission still accepts `Closure: Checks-only` and `Closure: Full Lean`, for projects that

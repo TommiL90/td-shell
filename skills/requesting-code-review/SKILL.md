@@ -13,7 +13,13 @@ Own defects, regressions, security risks, maintainability issues, and unnecessar
 
 ## Review Responsibility and Scope
 
-- Run only when the user asks. Lean work already closes with its one review (`tlc-spec-lean`); never add this one to it automatically.
+- Run it when the user asks. It may also run on its own, when the risk justifies it, at three points: when a Lean feature closes (after its fix pass), before a merge, or after a complex, risky correction. It is separate from the one Lean review.
+- **Project rules win.** Where the project makes this review manual, never run it on your own: only suggest it, the way the project says.
+- **Never repeat it.** Before running it, look for an earlier `Code review: run` line in this session and in the feature's `review.md`, and for any review the user says they ran. If the diff has not changed since, reuse that result. If it has, review only what changed. This review's own correction and recheck never start another review.
+- **Always say whether it ran.** At each of those points, and after a requested review, end the report with one of these lines. Also add it to the feature's `review.md` when there is one:
+  - `Code review: run - <reviewed range>, <lenses>, <verdict>. Do not repeat it unless the diff changes.` If anything changed after the review, including its own correction, name it and say whether the recheck covered it.
+  - `Code review: not run - <reason>.` Add whether you suggest running it.
+  A review with a `not reviewed` lens is incomplete: say which lens is missing, so only that one needs to run.
 - Review the actual diff against the base/target branch (committed, staged, and working tree changes).
 - Reviewers are strictly read-only: inspect, evaluate, and report. Never edit code, stage files, or run commits.
 - Base review on approved requirements/plan/checks, changed files, and existing verification evidence.

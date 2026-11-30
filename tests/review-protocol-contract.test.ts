@@ -69,13 +69,32 @@ test("review-refuter is a packaged read-only agent that only judges supplied fin
 	assert.ok(read("scripts/verify-package-files.mjs").includes("assets/agents/review-refuter.md"));
 });
 
-test("the one Lean review is the final checkpoint, lenses run only on request, and severe findings go to the refuter", () => {
+test("code review may run alone at three points, is never repeated, yields to manual projects, and sends severe findings to the refuter", () => {
 	const policy = read("assets/orchestrator-verification.md");
-	assert.ok(policy.includes("runs only on explicit request"));
-	assert.ok(policy.includes("The one Lean review is the final checkpoint"));
-	assert.ok(policy.includes("never add or offer lenses at closure"));
+	for (const clause of [
+		"separate from the Lean review and never per task",
+		"as a Lean feature closes (after its fix pass), before a merge, or after a complex, risky correction",
+		"Where the project makes it manual, only suggest it",
+		"Never repeat it on an unchanged diff",
+		"Its own correction and recheck never start another",
+		"Always report its `Code review:` line",
+	]) assert.ok(policy.includes(clause), clause);
 	assert.ok(policy.includes("`review-refuter`"));
 	assert.ok(policy.includes("never rejects a Critical or Important finding alone"));
+});
+
+// User decision 2026-11-30: the report says whether the review ran, so the user does not repeat it by hand.
+test("the review skill and the always-on prompt report whether code review ran and respect manual projects", () => {
+	const skill = read("skills/requesting-code-review/SKILL.md");
+	const prompt = read("tests/fixtures/primary-session-prompt/gentleman.golden.md");
+	for (const text of [skill, prompt]) {
+		assert.match(text, /`Code review: run/);
+		assert.match(text, /`Code review: not run/);
+		assert.match(text, /the project makes (?:it|this review) manual/);
+	}
+	assert.match(skill, /Do not repeat it unless the diff changes/);
+	assert.match(skill, /feature's `review\.md`/);
+	assert.match(skill, /any review the user says they ran/);
 });
 
 test("review-refuter routes like any agent: no provider review roles remain", () => {
