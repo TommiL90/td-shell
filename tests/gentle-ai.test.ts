@@ -4084,7 +4084,8 @@ test("clear after a session's own start goes back to the defaults it started wit
 	await __testing.runProfilesPanelAction(ctx, { setModel: async () => true, setThinkingLevel() {}, getThinkingLevel: (): ThinkingLevel => "medium" }, h.storePath, readValidProfilesStore(h.storePath), { type: "use-session", name: "fast" }, {});
 	await h.run("clear", ctx);
 	const family = manager.getBranch().filter((entry) => entry.type === "custom" && entry.customType === SESSION_PROFILE_CUSTOM_TYPE);
-	assert.equal(family.length, 2, "the clear follows the Use in this session bind");
+	assert.equal(family.length, 3, "the own-start record, the Use bind, then the clear");
+	assert.deepEqual((family[0] as { data?: unknown }).data, createSessionProfileStartupBind("global", "team", TEAM_DEFINITION), "the own start records the profile it began with");
 	assert.deepEqual((family.at(-1) as { data?: unknown }).data, createSessionProfileStartupBind("global", "team", TEAM_DEFINITION));
 	assert.match(h.last().message, /New launches go back to the profile this session started with, "team/);
 });

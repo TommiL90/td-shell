@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import test from "node:test";
-import { CHANNEL_SCHEMA, MainChannelError, channelStatePath, installOwner, mainChannelAdapter, mainVersion, packMainShell, readChannel, resolveMainCommit, writeChannel } from "../scripts/main-channel.mjs";
+import { CHANNEL_SCHEMA, MainChannelError, channelStatePath, installOwner, mainChannelAdapter, mainVersion, packMainShell, readChannel, resolveMainCommit, runUpgrade, writeChannel } from "../scripts/main-channel.mjs";
 const SHA = "6e7e3a18f794223396527a54c7c36d19c7d236c6";
 const OLD_AI = "1f9d5e6423e37f7d2316859045f379ba9b5d8c3a";
 function sandbox() {
@@ -99,4 +99,27 @@ test("installOwner confines npm and pnpm ownership, including scoped Pi and Wind
 	assert.equal(installOwner({ pnpmHome: "C:\\Users\\u\\pnpm", npmRoot: null, packageRoot: "c:\\users\\U\\PNPM\\global\\node_modules\\tomidev", platform: "win32" }), "pnpm");
 	assert.equal(installOwner({ pnpmHome: null, npmRoot: "C:\\npm\\node_modules", packageRoot: "c:\\NPM\\NODE_MODULES\\TOMIDEV", platform: "win32" }), "npm");
 	assert.equal(installOwner({ pnpmHome: null, npmRoot: "/u/npm/node_modules", packageRoot: "/u/npm/node_modules/TOMIDEV", platform: "linux" }), null);
+});
+
+test("main upgrade shows its stages on a progress stream, clears the line on success or error, and stays silent without one", async () => {
+	const s = sandbox();
+	const frames: string[] = [];
+	const progressStream = { write: (chunk: string) => frames.push(chunk) };
+	const upgrade = (fetch: unknown, stream?: typeof progressStream) => runUpgrade({
+		args: ["--channel", "main"], ctx: s.ctx, platform: "darwin", packageRoot: join(s.home, "pkg"), currentVersion: `1.0.0-main.${SHA.slice(0, 12)}`,
+		adapters: { fetch, fs, which: async () => "/bin/pnpm", run: async () => { throw new Error("nothing may run"); } } as never, out: () => {}, progressStream: stream,
+	});
+	try {
+		await assert.rejects(upgrade(async () => { throw new Error("offline"); }, progressStream), /main-commit-unavailable/);
+		assert.match(frames.join(""), /Checking main revision/);
+		assert.equal(frames.at(-1), "\r\x1b[2K", "the line is cleared before the error is reported");
+		await writeChannel(s.ctx, { channel: "main", shellCommit: SHA }, fs);
+		frames.length = 0;
+		const current = async () => ({ ok: true, text: async () => SHA });
+		assert.equal(await upgrade(current, progressStream), 0);
+		assert.equal(frames.at(-1), "\r\x1b[2K");
+		frames.length = 0;
+		assert.equal(await upgrade(current), 0);
+		assert.deepEqual(frames, []);
+	} finally { s.cleanup(); }
 });

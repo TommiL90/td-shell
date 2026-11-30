@@ -139,7 +139,7 @@ import { clearSessionProfileBinding } from "../lib/session-profile-binding.ts";
 import { createSessionProfileIntegration, hasPendingSessionProfileSelection, readCurrentSessionProfileOutcome, runCurrentSessionProfileSelection, waitCurrentSessionProfileSelection, type SessionProfileLifecycleManager } from "../lib/session-profile-integration.ts";
 import { publishSessionProfileOutcome, readSessionProfileAuthority, requireSessionProfileAuthority } from "../lib/session-profile-authority.ts";
 import { isSessionProfileFamilyEntry, type SessionProfileStartupState } from "../lib/session-profile-persistence.ts";
-import type { SessionProfileAppendOutcome } from "../lib/session-profile-append-controller.ts";
+import type { SessionProfileAppendOutcome, SessionProfileAttachment } from "../lib/session-profile-append-controller.ts";
 import { freezeSessionProfileAtOwnStart, profileFollowEnabled, readSessionProfileOwnStartup, resolveSessionProfile, sessionProfileLabel, sessionProfileModelProfiles, setFrozenDefaultOrchestrator } from "../lib/session-profile-freeze.ts";
 import {
 	applyOrchestratorSettings,
@@ -1135,17 +1135,29 @@ const PATH_INPUT_KEYS = new Set([
 	"filePath",
 	"filePaths",
 ]);
+const SSH_DIRECTORY_PATTERN = /(^|\/)\.ssh(?:\/|$)/;
+const ENV_PATH_PATTERN = /(^|\/)\.env(?:$|[./_-])/;
+const ENV_FILE_NAME = /(^|\/)\.env(?:[._-][^/]*)?$/;
 const SENSITIVE_PATH_PATTERNS: RegExp[] = [
-	/(^|\/)\.ssh(?:\/|$)/,
+	SSH_DIRECTORY_PATTERN,
 	/(^|\/)\.credentials(?:\/|$)/,
 	/(^|\/)library\/keychains(?:\/|$)/,
 	/(^|\/)\.aws\/credentials$/,
 	/(^|\/)\.config\/gh\/hosts\.ya?ml$/,
 	/(^|\/)secrets(?:\/|$)/,
-	/(^|\/)\.env(?:$|[./_-])/,
+	ENV_PATH_PATTERN,
 	/(^|\/)\.(?:envrc|netrc)(?:$|\/)/,
 	/\.(?:pem|key|p12|pfx)$/,
 ];
+
+function matchesSensitivePathPattern(normalized: string): boolean {
+	return SENSITIVE_PATH_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+function isEnvFilePath(normalized: string): boolean {
+	return ENV_FILE_NAME.test(normalized) &&
+		!SENSITIVE_PATH_PATTERNS.some((pattern) => pattern !== ENV_PATH_PATTERN && pattern.test(normalized));
+}
 
 const JUDGMENT_DAY_AGENT_NAMES = [
 	"jd-judge-a",
@@ -1205,8 +1217,7 @@ function normalizePolicyPath(value: string): string {
 }
 
 function isSensitivePath(value: string): boolean {
-	const normalized = normalizePolicyPath(value);
-	return SENSITIVE_PATH_PATTERNS.some((pattern) => pattern.test(normalized));
+	return matchesSensitivePathPattern(normalizePolicyPath(value));
 }
 
 function isSensitiveRequestContextPath(path: string): boolean {
@@ -1276,16 +1287,98 @@ function hasWritableEngramTool(pi: ExtensionAPI): boolean {
 // Over-denial is accepted where it protects the deny: a word that matches is
 // denied even inside a heredoc body, and prose that spells a path after a `/`
 // such as `git commit -m "add ./.env.example"` is denied too.
+//
+// A program may load a secret file the agent never reads (odd/tasks/
+// sensitive-path-program-arguments.md S1): `docker compose --env-file .env`,
+// `ssh -i key host`. The guard looks at the whole command line, not at its
+// parts, because following bash grammar is what a lexical guard cannot do
+// (`cat $(true) -- .env`, `env xargs cat`, `builtin . key`). A word that matches
+// the pattern list is denied when any of these holds:
+//   - reader: any word of the line is an exposing command (last path component,
+//     ignoring case, so `/bin/cat`, `sudo cat` and `CAT` count);
+//   - source: any word is `.` or `source` and the path is not an env file;
+//   - script: the word still holds whitespace or shell syntax after quote
+//     removal (`bash -c "true;cat key"`), so it is not a path;
+//   - .ssh writer: the path is under an `.ssh` directory and the line names a
+//     program that creates files there (`install`, `touch`, `mkdir`, ...);
+//   - command position: the word is the first word of its segment, which also
+//     covers redirection targets because the existing splitting ends a segment
+//     at `<` and `>`.
+// So a line that uses a secret file and holds a reader anywhere
+// (`docker compose --env-file .env logs app | tail -50`) is denied as a whole.
+// Limits: an unlisted program that prints or sends a file passes, so do readers
+// assembled at run time (`x=cat; $x .env`), interpreters given a key as an
+// argument, and whatever a program prints.
 const SHELL_WORD_SEPARATOR_CHARACTERS = new Set([";", "|", "&", "(", ")", "<", ">", "\n", "\r"]);
+const EXPOSING_COMMANDS = new Set([
+	// show
+	"cat", "tac", "nl", "head", "tail", "less", "more", "bat", "strings", "xxd", "hexdump", "od", "base64",
+	"grep", "egrep", "fgrep", "rg", "ag", "sed", "awk", "cut", "sort", "uniq", "paste", "column", "diff", "cmp",
+	"jq", "yq", "wc", "sha256sum", "shasum", "sha1sum", "md5sum", "md5", "zcat", "zless", "gsed", "gawk", "ggrep",
+	"openssl", "find", "fd", "xargs", "parallel", "gpg", "sops", "age", "ansible-vault", "printenv", "env",
+	// enter: the next command reads the file by a name the guard cannot see
+	"cd", "pushd",
+	// copy
+	"cp", "mv", "ln", "dd", "tee", "tar", "zip", "unzip", "gzip", "bzip2", "xz", "zstd", "7z", "ditto",
+	"rsync", "pbcopy", "xclip", "wl-copy",
+	// send
+	"scp", "sftp", "curl", "wget", "http", "xh", "nc", "ncat", "socat", "ftp", "rclone", "aws", "gsutil", "gh", "git",
+	"kubectl",
+	// open in a viewer or editor
+	"vi", "vim", "nvim", "view", "vimdiff", "nano", "emacs", "code", "cursor", "subl", "zed", "hx", "micro", "open",
+	"xdg-open",
+	// destroy
+	"rm", "shred", "truncate", "unlink",
+]);
+// A word that still holds whitespace or shell syntax after quote removal is a
+// script (`bash -c "true;cat key"`), not a path: the guard cannot tell what the
+// script does with a sensitive path in it, so that path is denied on any line.
+// One leading `$NAME` or `${NAME}` is a path prefix (`"$HOME/key"`), not syntax.
+const SHELL_SCRIPT_SYNTAX = /[\s;|&<>(){}$`'"\\]/;
+const LEADING_VARIABLE_REFERENCE = /^\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})/;
+// Programs that create or write files, denied next to a path under `.ssh`
+// (`install` alone is allowed elsewhere: `composer install`).
+const SSH_WRITER_COMMANDS = new Set(["install", "touch", "ssh-keygen", "ssh-copy-id", "mkdir"]);
+
+const commandName = (word: string): string => word.slice(word.lastIndexOf("/") + 1).toLowerCase();
+
+// The command names a line contains. A line continuation inside a name is
+// removed, and every word is also split at spaces, `$`, `(`, `)` and backticks,
+// so a reader inside a quoted or glued word (`"$(cat key)"`, `x`cat key``,
+// `bash -c "cat key"`) still counts. Bash's `$'…'` and `$"…"` quoting is a
+// quoted word, not a variable, so the `$` before such a quote is dropped from
+// the raw line first (`$'CAT'` is the name `CAT`); an escaped `\$` is a
+// literal dollar and stays, so the line's quoting is left as bash reads it. After quote removal, a
+// `$NAME` or `${NAME}` reference is a variable, never a command
+// (`--stage $ENV`), so it becomes a space.
+// Only this check splits; the words the guard tests and reports stay as
+// shellCommandWords gives them.
+const VARIABLE_REFERENCE = /\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})/g;
+function commandLineNames(command: string): string[] {
+	return shellCommandWords(command.replace(/\\\r?\n/g, "").replace(/(?<!\\)\$(?=['"])/g, ""))
+		.flatMap((word) => word.replace(VARIABLE_REFERENCE, " ").split(/[\s$()`]+/))
+		.filter((piece) => piece.length > 0)
+		.map(commandName);
+}
 
 function shellCommandWords(command: string): string[] {
-	const words: string[] = [];
+	return shellCommandSegments(command).flat();
+}
+
+function shellCommandSegments(command: string): string[][] {
+	const segments: string[][] = [];
+	let words: string[] = [];
 	let word = "";
 	let started = false;
 	const flush = (): void => {
 		if (started) words.push(word);
 		word = "";
 		started = false;
+	};
+	const endSegment = (): void => {
+		flush();
+		if (words.length > 0) segments.push(words);
+		words = [];
 	};
 	for (let index = 0; index < command.length; index += 1) {
 		const character = command[index] as string;
@@ -1313,19 +1406,47 @@ function shellCommandWords(command: string): string[] {
 			started = true;
 			continue;
 		}
-		if (SHELL_WORD_SEPARATOR_CHARACTERS.has(character) || /\s/.test(character)) {
+		if (SHELL_WORD_SEPARATOR_CHARACTERS.has(character)) {
+			endSegment();
+			continue;
+		}
+		if (/\s/.test(character)) {
 			flush();
 			continue;
 		}
 		word += character;
 		started = true;
 	}
-	flush();
-	return words;
+	endSegment();
+	return segments;
 }
 
 function findSensitiveCommandPath(command: string): string | undefined {
-	return shellCommandWords(command).find(isSensitivePath);
+	const segments = shellCommandSegments(command);
+	const names = commandLineNames(command);
+	const exposed = names.some((name) => EXPOSING_COMMANDS.has(name));
+	const sourced = names.some((name) => name === "." || name === "source");
+	const namesSshWriter = names.some((name) => SSH_WRITER_COMMANDS.has(name));
+	for (const words of segments) {
+		const isSshSegment = commandName(words[0] as string) === "ssh";
+		for (const [index, word] of words.entries()) {
+			// The reported path and the pattern check drop backticks, as in
+			// ``echo x`cat .env` ``. The script check keeps them on the raw word: a
+			// backtick is a substitution, so such a word is a script, not a path.
+			const path = word.replaceAll("`", "");
+			const normalized = normalizePolicyPath(path);
+			if (!matchesSensitivePathPattern(normalized)) continue;
+			const inCommandPosition = index === 0;
+			const isScript = SHELL_SCRIPT_SYNTAX.test(word.replace(LEADING_VARIABLE_REFERENCE, ""));
+			const sourcesNonEnvFile = sourced && !isEnvFilePath(normalized);
+			// The identity word of `ssh -i key host npm install` is exempt from this
+			// rule only; the reader and every other rule still apply to it.
+			const isSshIdentity = isSshSegment && words[index - 1] === "-i";
+			const isSshWrite = namesSshWriter && SSH_DIRECTORY_PATTERN.test(normalized) && !isSshIdentity;
+			if (inCommandPosition || exposed || isScript || sourcesNonEnvFile || isSshWrite) return path;
+		}
+	}
+	return undefined;
 }
 
 function sensitivePathBlock(sensitivePath: string): ToolCallEventResult {
@@ -5929,10 +6050,41 @@ function isSessionOwnStart(event: { reason: string }, manager: ExtensionContext[
 	if (event.reason !== "startup" && event.reason !== "new") return false;
 	const seen = new Set<string>();
 	for (const entry of manager.getEntries()) {
+		// Pi can record the CLI session name before emitting session_start.
+		if (entry.type === "session_info") continue;
 		if ((entry.type !== "model_change" && entry.type !== "thinking_level_change") || seen.has(entry.type)) return false;
 		seen.add(entry.type);
 	}
 	return true;
+}
+
+/**
+ * gentle-shell#1064 A3, decisions 1-3: the session's own start appends its
+ * startup record through the ordinary append controller, so a failed append is
+ * quarantined like any other record. It is the startup bind the freeze just
+ * took there — its origin and full definition, orchestrator included — or the
+ * clear that records no profile in any layer. Nothing else records it: a
+ * resume, fork, reload or child session is not the session's start (S2), and a
+ * session from before A2 never reaches this point, so it writes nothing and
+ * keeps today's behavior (S3). A `follow` session has no startup state to
+ * record (S4). A session with no session file has nothing to persist, so only
+ * the freeze carries its startup state.
+ */
+function appendSessionProfileStartupRecord(
+	attachment: SessionProfileAttachment | undefined,
+	startup: SessionProfileStartupState | undefined,
+	manager: ExtensionContext["sessionManager"],
+	environment: NodeJS.ProcessEnv,
+): void {
+	if (attachment === undefined || startup === undefined) return;
+	if (environment[ENV_AGENTS_CHILD] === "1" || profileFollowEnabled(environment)) return;
+	try {
+		if (typeof manager.getSessionFile?.() !== "string") return;
+	} catch {
+		return; // A context staled by reload or session replacement records nothing.
+	}
+	if (startup === "none") attachment.clear("none");
+	else attachment.bindStartup(startup.origin, startup.name, startup.modelProfiles);
 }
 
 /**
@@ -6197,12 +6349,14 @@ function createGentleAiExtensionForTesting(
 		const startupEpoch = ++sessionStartEpoch;
 		const profileSessionId = ctx.sessionManager?.getSessionId?.();
 		if (profileSessionId) clearSessionProfileBinding(profileSessionId);
-		sessionProfiles.start(ctx.sessionManager, (type, data) => pi.appendEntry(type, data), event);
+		const profileSession = sessionProfiles.start(ctx.sessionManager, (type, data) => pi.appendEntry(type, data), event);
 		let startupProfile: SessionProfileStartupState | undefined;
 		try {
 			if (profileSessionId && isSessionOwnStart(event, ctx.sessionManager)) {
 				freezeSessionProfileAtOwnStart({ sessionId: profileSessionId, cwd: ctx.sessionManager.getCwd(), configHome: gentleAiConfigHome() });
 				startupProfile = readSessionProfileOwnStartup(profileSessionId);
+				// A3: the session records the startup state it freezes, at the same moment.
+				appendSessionProfileStartupRecord(profileSession.attachment, startupProfile, ctx.sessionManager, permissionEnvironment);
 			}
 		} catch { /* The startup state stays unknown. */ }
 		// A3: only this session's own start applies its frozen full definition.

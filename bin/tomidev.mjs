@@ -33,7 +33,10 @@ import {
 	buildPiInvocation,
 	checkPiVersion,
 	decideTakeOver,
+	describeSetupCheck,
+	describeSetupCheckError,
 	describeVersion,
+	describeVersionJson,
 	discoverLooseExtensionEntries,
 	findGentlePiDeclaration,
 	helpText,
@@ -45,11 +48,11 @@ import {
 	missingSetupCompanions,
 	planSetupDefaultMcpServers,
 	missingPiMessage,
-	needsProvisioning,
 	otherPackageInjections,
 	parseLauncherArgs,
 	parseLauncherConfig,
 	parseRawLauncherConfig,
+	parseSetupCheckArgs,
 	planSpawn,
 	postInstallRemovals,
 	provisionedEntry,
@@ -59,6 +62,9 @@ import {
 	resolveHome,
 	resolvePiRuntime,
 	separateHomeHint,
+	setupCheck,
+	setupCheckErrorMessage,
+	SETUP_CHECK_ERROR_EXIT_CODE,
 	shellQuote,
 	standaloneConfigHome,
 	userPiHome,
@@ -1263,6 +1269,17 @@ function homeNeedsBootstrap(dir) {
 // ownership marker above), so checking directory contents from inside this
 // function would always see that seeded content and wrongly call a genuinely
 // fresh home "foreign".
+// Whether `dir` exists with at least one entry; unreadable counts as empty.
+// The ownership signal homeIsForeign takes, read before any bootstrap.
+function homeHasContent(dir) {
+	if (!existsSync(dir)) return false;
+	try {
+		return readdirSync(dir).length > 0;
+	} catch {
+		return false;
+	}
+}
+
 function homeIsForeign(home, previousEntry, homeHadContentBeforeBootstrap) {
 	if (home.mode !== "path") return false; // the isolated home is always owned
 	if (previousEntry !== undefined) return false; // already provisioned by gentle-shell before; trust the marker
@@ -1370,6 +1387,31 @@ function resolveAutoSetupTimeoutMs() {
 // whole launcher immediately without starting pi (S9): the user asked this
 // process to stop, not to fall back to a plain launch. Returns undefined to
 // mean "continue the launch normally".
+// `tomidev [home selectors] setup --check [--json]`: whether the resolved home
+// needs setup and why, from the same config marker, setup version and package
+// version automatic setup compares (setupCheck). Only reads: no migration, no
+// bootstrap, no config write, no download, no Pi. Exit 0 set up, 1 needs
+// setup, 3 when the config or home cannot be read.
+function handleSetupCheck(args, json) {
+	let home, result, foreign;
+	try {
+		home = resolveHome({ args, env: process.env, homedir: homedir(), config: loadConfig() });
+		if (home.mode === "path") home = { ...home, dir: resolvePath(home.dir) };
+		// A missing home just needs setup; one that exists but cannot be listed
+		// is a read error (exit 3), not a home to report as empty.
+		if (existsSync(home.dir)) readdirSync(home.dir);
+		result = setupCheck(readRawConfig(resolveConfigPath()), safeRealpath(home.dir), SETUP_VERSION, ownPackageVersion());
+		// Automatic setup never touches a --link home, so it is foreign here too.
+		foreign = home.mode === "link" || homeIsForeign(home, result.previous, homeHasContent(home.dir));
+	} catch (error) {
+		const report = describeSetupCheckError(setupCheckErrorMessage(error), json);
+		(json ? process.stdout : process.stderr).write(`${report}\n`);
+		return SETUP_CHECK_ERROR_EXIT_CODE;
+	}
+	process.stdout.write(`${describeSetupCheck(result, { home, foreign, json })}\n`);
+	return result.needsSetup ? 1 : 0;
+}
+
 async function maybeAutoProvisionHome(home, runtime, { homeHadContentBeforeBootstrap }) {
 	if (process.env[AUTO_SETUP_OPT_OUT_ENV] === "1") return undefined;
 
@@ -1378,9 +1420,11 @@ async function maybeAutoProvisionHome(home, runtime, { homeHadContentBeforeBoots
 	const setupVersion = SETUP_VERSION;
 	const gentlePiVersion = ownPackageVersion();
 	const beforeConfig = readRawConfig(configPath);
-	if (!needsProvisioning(beforeConfig, homeKey, setupVersion, gentlePiVersion)) return undefined;
+	// The same comparison `setup --check` reports (setupCheck), so the two never drift.
+	const check = setupCheck(beforeConfig, homeKey, setupVersion, gentlePiVersion);
+	if (!check.needsSetup) return undefined;
 
-	const previous = provisionedEntry(beforeConfig, homeKey);
+	const previous = check.previous;
 	if (homeIsForeign(home, previous, homeHadContentBeforeBootstrap)) {
 		const reason =
 			safeRealpath(home.dir) === safeRealpath(defaultPiAgentDir())
@@ -1400,11 +1444,11 @@ async function maybeAutoProvisionHome(home, runtime, { homeHadContentBeforeBoots
 			);
 		} else {
 			// A marker written before gentle-pi version tracking existed (S8)
-			// has no `gentlePi` field: needsProvisioning above already treats
+			// has no `gentlePi` field: setupCheck above already reports
 			// that as changed, so this reports "unknown" as its prior value
 			// instead of "undefined".
-			const setupChanged = previous.setupVersion !== setupVersion || previous.gentleAi !== undefined;
-			const gentlePiChanged = previous.gentlePi !== gentlePiVersion;
+			const setupChanged = check.reasons.includes("setup-changed");
+			const gentlePiChanged = check.reasons.includes("tomidev-changed");
 			if (setupChanged && gentlePiChanged) {
 				process.stderr.write(
 					`${LOG_PREFIX} setup version changed (${previous.setupVersion ?? "unknown"} -> ${setupVersion}) and tomidev package changed (${previous.gentlePi ?? "unknown"} -> ${gentlePiVersion}): updating ${home.dir}\n`,
@@ -1486,6 +1530,7 @@ async function handleUpgradeCommand(commandArgs) {
 			packageRoot,
 			currentVersion: ownPackageVersion(),
 			adapters: { fetch: globalThis.fetch, ...managers, migrate },
+			progressStream: process.stdin.isTTY && process.stderr.isTTY && process.stdout.isTTY && !process.env.CI && process.env.TERM !== "dumb" ? process.stderr : undefined,
 			out,
 		});
 	} catch (error) {
@@ -1656,6 +1701,16 @@ async function main() {
 		process.stdout.write(`${helpText()}\nBundled Engram memory: Shell shares the global Engram server on 127.0.0.1:7437, like other agents' hooks.\nA running server is reused only with verified /compatibility evidence; when nothing listens, Shell starts the\nbundled core's engram serve (default ~/.engram) and waits for that evidence. Otherwise ENGRAM_BIN is Shell's\nguard and memory stays off for that launch. Matching versions or updating alone do not prove compatibility.\nBack up existing data before manual changes; do not delete it or bypass the safety check.\nShell rechecks on every launch and remains usable without memory.\nAn explicit ENGRAM_BIN or ENGRAM_URL is kept and bypasses the guard.\n`);
 		process.exit(0);
 	}
+	// `setup --check [--json]`: read-only, so it runs before the bundled-install
+	// resolution, the legacy home migration, Pi resolution and the home bootstrap.
+	if (args.command === "setup") {
+		const setupArgs = parseSetupCheckArgs(args.commandArgs);
+		if (setupArgs.check) {
+			if (setupArgs.unrecognized !== undefined) fail(`Unrecognized argument for 'tomidev setup': ${setupArgs.unrecognized}\nRun 'tomidev --help' for usage.`, 2);
+			process.exitCode = handleSetupCheck(args, setupArgs.json);
+			return;
+		}
+	}
 	// The verification input applies to `--version` only (scripts/bundled-install.mjs upgradeBundled).
 	const verifying = args.version && args.command === undefined ? process.env[BUNDLED_VERIFY_ENV] : undefined;
 	const bundled = resolveBundledInstall({ packageRoot, platform: process.platform, fs: bundledFs, verifying });
@@ -1732,7 +1787,8 @@ async function main() {
 	if (!versionCheck.ok && !managedSelfUpdate) fail(versionCheck.message, 1);
 
 	if (args.version) {
-		process.stdout.write(`${describeVersion({ gentlePiVersion: ownPackageVersion(), piVersion: versionCheck.version, home })}\n`);
+		const describe = args.json === true ? describeVersionJson : describeVersion;
+		process.stdout.write(`${describe({ gentlePiVersion: ownPackageVersion(), piVersion: versionCheck.version, home })}\n`);
 		process.exit(0);
 	}
 
@@ -1773,14 +1829,7 @@ async function main() {
 	// brand-new --home directory with its own settings.json — after that
 	// bootstrap runs, "did this home already have content" can no longer be
 	// answered by looking at the directory.
-	let homeHadContentBeforeBootstrap = false;
-	if (existsSync(home.dir)) {
-		try {
-			homeHadContentBeforeBootstrap = readdirSync(home.dir).length > 0;
-		} catch {
-			homeHadContentBeforeBootstrap = false;
-		}
-	}
+	const homeHadContentBeforeBootstrap = homeHasContent(home.dir);
 
 	// Dry-run returns before bootstrap, config migration and npmCommand repair:
 	// even these otherwise routine startup writes must not happen for a plan.

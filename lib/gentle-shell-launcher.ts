@@ -1,7 +1,7 @@
 import { basename, dirname, isAbsolute, join, resolve as resolvePath } from "node:path";
 import { CHILD_PACKAGE_INJECTION_ENV, encodeChildPackageInjection, type ChildPackageInjection } from "./child-package-injection.ts";
 import { bundledUpdatePlan, TOMIDEV_SHELL_CONFIG_HOME_ENV } from "./gentle-shell-bundled.ts";
-import { BRAND_NAME, GIT_SOURCE, HOME_DIRNAME, SOURCE_REPOSITORY, ENV_AGENT_HOME, ENV_PREFIX, LOG_PREFIX, BRAND_DISPLAY_NAME } from "./brand.ts";
+import { brandSchema, BRAND_NAME, GIT_SOURCE, HOME_DIRNAME, SOURCE_REPOSITORY, ENV_AGENT_HOME, ENV_PREFIX, LOG_PREFIX, BRAND_DISPLAY_NAME } from "./brand.ts";
 
 // The gentle-shell launcher: pure, side-effect-free functions over injected
 // env/fs/exec. `bin/tomidev.mjs` (T2) wires these into the real process,
@@ -35,6 +35,10 @@ export interface ParsedLauncherArgs {
 	// field only tells buildPiInvocation to skip its extension injection, so
 	// pi sees the bare subcommand it expects as argv[0].
 	piSubcommand?: PiSubcommand;
+	// Set only for `--version --json` (in either order, with home selectors):
+	// print the version as one JSON line. Anywhere else `--json` stays a Pi
+	// argument, so this field is absent and the parse is unchanged.
+	json?: true;
 	error?: string;
 }
 
@@ -70,10 +74,12 @@ export function parseLauncherArgs(argv: string[]): ParsedLauncherArgs {
 	let commandArgs: string[] = [];
 	let piSubcommand: PiSubcommand | undefined;
 	const passthrough: string[] = [];
+	let separated = false;
 
 	for (let i = 0; i < argv.length; i += 1) {
 		const arg = argv[i];
 		if (arg === "--") {
+			separated = true;
 			const rest = argv.slice(i + 1);
 			if (passthrough.length === 0 && rest.length > 0 && isPiSubcommand(rest[0])) {
 				piSubcommand = rest[0];
@@ -176,7 +182,12 @@ export function parseLauncherArgs(argv: string[]): ParsedLauncherArgs {
 		}
 	}
 
-	return { link, isolated, home, packageRoot, help, version, command, commandArgs, passthrough, piSubcommand, error };
+	// `--version --json`: the only Pi-bound token was this one `--json` before
+	// any separator, so it belongs to the launcher's own version report.
+	const json = version && command === undefined && !separated && passthrough.length === 1 && passthrough[0] === "--json";
+	if (json) passthrough.length = 0;
+
+	return { link, isolated, home, packageRoot, help, version, command, commandArgs, passthrough, piSubcommand, ...(json ? { json: true as const } : {}), error };
 }
 
 // --- home resolution -------------------------------------------------------
@@ -722,9 +733,86 @@ export function provisionedEntry(config: RawLauncherConfig, homeDir: string): Pr
 // count as stale, without losing the ownership evidence they carry.
 export const SETUP_VERSION = 4;
 
+// Compatibility alias kept for existing callers and tests; new code uses setupCheck.
 export function needsProvisioning(config: RawLauncherConfig, homeDir: string, setupVersion: number, gentlePiVersion: string): boolean {
-	const entry = provisionedEntry(config, homeDir);
-	return entry === undefined || entry.setupVersion !== setupVersion || entry.gentleAi !== undefined || entry.gentlePi !== gentlePiVersion;
+	return setupCheck(config, homeDir, setupVersion, gentlePiVersion).needsSetup;
+}
+
+export type SetupCheckReason = "never-provisioned" | "setup-changed" | "tomidev-changed";
+
+export interface SetupCheckResult {
+	needsSetup: boolean;
+	reasons: SetupCheckReason[];
+	// The home's provisioning record, when it has one.
+	previous?: ProvisionedEntry;
+}
+
+// Why `homeDir` needs provisioning: the one comparison needsProvisioning,
+// automatic setup's progress lines, and the read-only `setup --check` share.
+// No record is "never-provisioned"; otherwise each change is named. A legacy
+// gentleAi record counts as "setup-changed", and one without a package version
+// as "tomidev-changed".
+export function setupCheck(config: RawLauncherConfig, homeDir: string, setupVersion: number, gentlePiVersion: string): SetupCheckResult {
+	const previous = provisionedEntry(config, homeDir);
+	if (previous === undefined) return { needsSetup: true, reasons: ["never-provisioned"] };
+	const reasons: SetupCheckReason[] = [];
+	if (previous.setupVersion !== setupVersion || previous.gentleAi !== undefined) reasons.push("setup-changed");
+	if (previous.gentlePi !== gentlePiVersion) reasons.push("tomidev-changed");
+	return { needsSetup: reasons.length > 0, reasons, previous };
+}
+
+export type SetupCheckArgs = { check: false } | { check: true; json: boolean; unrecognized?: string };
+
+// `setup --check [--json]`: read-only, so it accepts nothing else. Without
+// --check this returns { check: false } and `setup` parses its own arguments
+// exactly as before (a lone --json stays an unrecognized setup argument).
+export function parseSetupCheckArgs(args: string[]): SetupCheckArgs {
+	if (!args.includes("--check")) return { check: false };
+	const json = args.includes("--json");
+	const unrecognized = args.find((arg) => arg !== "--check" && arg !== "--json");
+	return { check: true, json, ...(unrecognized === undefined ? {} : { unrecognized }) };
+}
+
+const SETUP_CHECK_REASON_TEXT: Record<SetupCheckReason, string> = {
+	"never-provisioned": "never provisioned",
+	"setup-changed": "setup changed",
+	"tomidev-changed": "tomidev changed",
+};
+
+// `setup --check` exits 3 when it cannot read the launcher config or the home
+// (2 stays argument errors): its report then says why, never with a path.
+export const SETUP_CHECK_ERROR_EXIT_CODE = 3;
+const SETUP_CHECK_SCHEMA = brandSchema("setup-check", 1);
+
+export function setupCheckErrorMessage(error: unknown): string {
+	const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+	return typeof code === "string" && /^[A-Z0-9_]+$/.test(code)
+		? `could not read the launcher config or home (${code})`
+		: "could not read the launcher config or home";
+}
+
+// The failed check: one `{schema, error}` JSON line (stdout) or one text line (stderr).
+export function describeSetupCheckError(message: string, json: boolean): string {
+	return json ? JSON.stringify({ schema: SETUP_CHECK_SCHEMA, error: message }) : `${BRAND_NAME} setup --check: ${message}`;
+}
+
+// The `setup --check` report: one `tomidev.setup-check/v1` JSON line (the home
+// mode only, never its directory) or one readable line. `foreign` is a home
+// automatic setup never touches: a --link home, or one homeIsForeign in
+// bin/tomidev.mjs rejects.
+export function describeSetupCheck(result: Pick<SetupCheckResult, "needsSetup" | "reasons">, options: { home: ResolvedHome; foreign: boolean; json: boolean }): string {
+	const { home, foreign, json } = options;
+	if (json) {
+		return JSON.stringify({ schema: SETUP_CHECK_SCHEMA, needsSetup: result.needsSetup, home: { mode: home.mode }, reasons: result.reasons, foreign });
+	}
+	if (!result.needsSetup) return `${LOG_PREFIX} ${home.dir} is set up`;
+	const why = result.reasons.map((reason) => SETUP_CHECK_REASON_TEXT[reason]).join(", ");
+	const foreignNote = foreign ? `; not created by ${BRAND_DISPLAY_NAME}, so it is never set up automatically` : "";
+	// An isolated home is named explicitly: when the saved default is another
+	// home, a bare `tomidev setup` would set up that one instead.
+	const selectors = home.mode === "isolated" ? ["--isolated"] : homeSelectorFlags(home);
+	const command = [BRAND_NAME, ...selectors.map(shellQuote), "setup"].join(" ");
+	return `${LOG_PREFIX} ${home.dir} needs setup (${why}${foreignNote}); run \`${command}\``;
 }
 
 // Preserve other homes and unrelated config keys; never mutate the input.
@@ -1589,12 +1677,24 @@ export function describeVersion(input: DescribeVersionInput): string {
 	].join("\n");
 }
 
+// `--version --json`: one `tomidev.version/v1` JSON line with the same facts
+// as describeVersion; `pi` is null when no Pi version was found.
+export function describeVersionJson(input: DescribeVersionInput): string {
+	return JSON.stringify({
+		schema: brandSchema("version", 1),
+		tomidev: input.gentlePiVersion,
+		pi: input.piVersion ?? null,
+		home: { mode: input.home.mode, dir: input.home.dir },
+	});
+}
+
 export function helpText(): string {
 	return [
 		"Usage: tomidev [options] [-- pi-args...]",
 		"       tomidev home [link|isolated|<path>]",
 		"       tomidev [home selectors] home import-pi [--dry-run]",
 		"       tomidev [home selectors] setup [--dry-run]",
+		"       tomidev [home selectors] setup --check [--json]",
 		"       tomidev upgrade [--channel release|main]",
 		"       tomidev upgrade --rollback",
 		"       tomidev memory migrate --confirm-quiescent",
@@ -1613,6 +1713,7 @@ export function helpText(): string {
 		"                        from any conflicting package the target settings.json already declares.",
 		"  --help, -h       Show this help text.",
 		"  --version        Show tomidev, pi, and home version information.",
+		"                   --version --json prints one JSON line instead (tomidev.version/v1).",
 		"",
 		"Commands:",
 		"  home             Print or persist the effective home mode (link, isolated, or a path).",
@@ -1630,6 +1731,9 @@ export function helpText(): string {
 		"                   --dry-run prints the plan without writing or running package commands.",
 		"                   Accepts --link, --isolated or --home <dir> before it. MCP stays enabled.",
 		"                   Warns if configured MCP servers remain disabled; never re-enables them.",
+		"                   --check only reports whether the resolved home needs setup and why",
+		"                   (exit 0 set up, 1 needs setup, 3 unreadable), writing nothing;",
+		"                   --json prints one JSON line instead (tomidev.setup-check/v1).",
 		"  upgrade          Update Tomidev Shell along its channel: the latest release, or the latest",
 		"                   main commit of tomidev from its fork (packed locally with pnpm; no Go).",
 		"                   --channel switches the channel first. A bundled install (the web",
@@ -1664,6 +1768,7 @@ export function helpText(): string {
 		"  tomidev auth <command>      Run pi's own 'auth' against the resolved home.",
 		"  tomidev mcp <command>       Run pi's own 'mcp' (add, list, login, logout) against the",
 		"                                   resolved home, e.g. tomidev mcp add <name> -- <command>.",
+		"                                   'mcp list --json' is Pi's own JSON listing.",
 		"  'tomidev uninstall <source>' is pi's own alias for 'remove'; to remove Tomidev",
 		"  Shell itself, use 'tomidev self-uninstall'.",
 		"  These run pi's own commands, forwarded verbatim, against the --isolated home",

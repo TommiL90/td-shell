@@ -317,6 +317,23 @@ async function removeLegacyMainOverride(ctx, fs) {
 	}
 }
 
+// Only the interactive CLI supplies a stream; scripted and redirected upgrades stay silent.
+async function mainStage(stream, label, work) {
+	if (!stream) return work();
+	const frames = ["|", "/", "-", "\\"];
+	let frame = 0;
+	const draw = () => stream.write(`\r\x1b[2K${frames[frame++ % frames.length]} ${label}`);
+	draw();
+	const timer = setInterval(draw, 100);
+	timer.unref();
+	try {
+		return await work();
+	} finally {
+		clearInterval(timer);
+		stream.write("\r\x1b[2K");
+	}
+}
+
 /**
  * Updates tomidev along its recorded channel (or the one `--channel` selects):
  * release uses the fork's latest stable Git release tag; main packs the latest fork SHA. Returns the exit code;
@@ -328,7 +345,7 @@ async function removeLegacyMainOverride(ctx, fs) {
  * untouched) keeps the path below for this run, otherwise { code, installed }.
  * `owner` is called only when a migration can happen.
  */
-export async function runUpgrade({ args, ctx, platform, arch = process.arch, packageRoot, currentVersion, adapters, out }) {
+export async function runUpgrade({ args, ctx, platform, arch = process.arch, packageRoot, currentVersion, adapters, out, progressStream }) {
 	const { fetch, run, fs, which } = adapters;
 	const requested = parseUpgradeArgs(args);
 	const state = await readChannel(ctx, fs);
@@ -356,16 +373,17 @@ export async function runUpgrade({ args, ctx, platform, arch = process.arch, pac
 	}
 	const pnpm = await invocationOf("pnpm", adapters, platform);
 	if (!pnpm) throw new MainChannelError("main-requires-tools", "the main channel packs tomidev with pnpm; put it on PATH");
-	const shellCommit = await resolveMainCommit(SHELL_REPOSITORY, { fetch });
+	const stage = (label, work) => mainStage(progressStream, label, work);
+	const shellCommit = await stage("Checking main revision", () => resolveMainCommit(SHELL_REPOSITORY, { fetch }));
 	const shellCurrent = state.channel === "main" && state.shellCommit === shellCommit && currentVersion.endsWith(`-main.${shellCommit.slice(0, 12)}`);
 	const summary = `tomidev ${shellCommit.slice(0, 12)}`;
 	if (shellCurrent) {
 		out(`tomidev is already at the latest main: ${summary}.`);
 		return 0;
 	}
-	const manager = await ownerManager({ ctx, platform, packageRoot, adapters });
-	const tgz = await packMainShell({ commit: shellCommit, ctx, fetch, run, pnpm, fs, platform });
-	await installGlobal(manager, tgz, run);
+	const manager = await stage("Checking package manager", () => ownerManager({ ctx, platform, packageRoot, adapters }));
+	const tgz = await stage(`Building ${BRAND_DISPLAY_NAME}`, () => packMainShell({ commit: shellCommit, ctx, fetch, run, pnpm, fs, platform }));
+	await stage(`Installing ${BRAND_DISPLAY_NAME}`, () => installGlobal(manager, tgz, run));
 	await writeChannel(ctx, { channel: "main", shellCommit }, fs);
 	out(`Updated to the latest main: ${summary}.`);
 	return 0;

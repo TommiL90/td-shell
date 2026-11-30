@@ -62,7 +62,7 @@ const V014_MANAGED_ASSETS = join(
 // manifest) after the Pi-authored adversarial review agents were retired.
 // review-refuter.md is packaged again as the code-review refuter; only
 // review-validator.md stays retired.
-const MANAGED_EXEMPLAR_TOOLS = ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "mcp__codegraph__codegraph_explore"];
+const MANAGED_EXEMPLAR_TOOLS = ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "codemode", "mcp__codegraph__codegraph_explore"];
 const RETIRED_ADVERSARIAL_AGENTS = ["review-validator.md"];
 
 interface ManagedAssetsManifest {
@@ -1596,6 +1596,7 @@ test("gentle-ai-worker packages the exact scoped writer contract", () => {
 		"edit",
 		"write",
 		"bash",
+		"codemode",
 		"mem_save",
 		"mcp__codegraph__codegraph_explore",
 	]);
@@ -1717,6 +1718,7 @@ test("package installation gives gentle-ai-worker a loader-compatible scoped ide
 			"edit",
 			"write",
 			"bash",
+			"codemode",
 			"mem_save",
 			"mcp__codegraph__codegraph_explore",
 		]);
@@ -1842,8 +1844,8 @@ test("global model routing uses PI_CODING_AGENT_DIR for package-installed agents
 test("normal and forced installation copy generic agents with complete role contracts", () => {
 	const previousAgentHome = process.env.TOMIDEV_AGENT_HOME;
 	const expectedTools = {
-		"gentle-ai-explore": ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "mcp__codegraph__codegraph_explore"],
-		"gentle-ai-verify": ["read", "grep", "find", "bash", "mcp__codegraph__codegraph_explore"],
+		"gentle-ai-explore": ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "codemode", "mcp__codegraph__codegraph_explore"],
+		"gentle-ai-verify": ["read", "grep", "find", "bash", "codemode", "mcp__codegraph__codegraph_explore"],
 	} as const;
 
 	try {
