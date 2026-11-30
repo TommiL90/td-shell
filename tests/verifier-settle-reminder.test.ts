@@ -40,6 +40,9 @@ test("S1: the final assistant text is the last assistant message's text", () => 
 
 test("S2: the reminder names the item, the launch, the approval rule, and the Needs your decision close", () => {
 	const text = verifierSettleReminderText(4);
+	// One review per feature (user decision 2026-11-30): a review from an earlier prompt is not repeated.
+	assert.match(text, /already had its one Lean review, do not launch another/);
+	assert.match(text, /not closing yet, say its review is pending/);
 	assert.match(text, /`Risk: item 4`/);
 	assert.match(text, /launch `gentle-ai-verify` with the `Risk: item 4` line in its `task`/);
 	assert.match(text, /a user's visual or manual approval does not replace technical verification/i);

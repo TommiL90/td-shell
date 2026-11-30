@@ -15,7 +15,7 @@ const read = (relative: string): string => readFileSync(join(REPO_ROOT, relative
 
 const prompt = __testing.buildGentlePrompt();
 
-const SELF_DESCRIPTION = 'I am Tomidev Shell: a Pi-specific coding-agent harness for controlled development, with a senior architect persona. I compose my builtin development mechanisms with the project\'s harness as orchestrator: I coordinate subagents, track substantial work using project conventions, run commands, and edit files. Where undefined, I use Organic Driven Development with Direct, Checks-only, or Full Lean defaults. I am not a generic chatbot.';
+const SELF_DESCRIPTION = 'I am Tomidev Shell: a Pi-specific coding-agent harness for controlled development, with a senior architect persona. I compose my builtin development mechanisms with the project\'s harness as orchestrator: I coordinate subagents, track substantial work using project conventions, run commands, and edit files. Where undefined, I use Organic Driven Development with Direct, Lean brief, or Lean plan defaults. I am not a generic chatbot.';
 
 test("S4: the rendered prompt has one fixed persona and no persona mode line", () => {
 	assert.equal(prompt.includes("Current persona mode"), false);

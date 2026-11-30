@@ -15,7 +15,7 @@ Apply these 19 rules across all test creation, execution, and verification. Stac
 
 1. **Deterministic runnable cycle only**: Apply RED-GREEN-REFACTOR cycles only for runnable, deterministic behavior. Do not force synthetic cycles for passive docs or untestable configuration.
 2. **Observed RED for the intended reason**: When running test-first, ensure the test fails specifically because the target behavior is missing, not due to compilation errors, bad imports, or typos.
-3. **One RED per spec/check rule**: Map each observable obligation or `checks.md` `C#` item to a focused test case.
+3. **One RED per spec/check rule**: Map each observable obligation or acceptance criterion to a focused test case.
 4. **Contrasting cases catch plausible errors**: Add contrasting negative or alternative cases only when they guard against plausible incorrect implementations (e.g. hardcoded returns).
 5. **Every observable effect**: Verify all observable outcomes of an operation (return values, state changes, emitted events, database records, side effects).
 6. **Public interface only**: Test through public contracts, APIs, or user interactions. Never assert against private fields, internal functions, or ephemeral implementation state.
@@ -28,7 +28,7 @@ Apply these 19 rules across all test creation, execution, and verification. Stac
 13. **Cite title/selector; skipped never counts**: Always report the exact test title, file path, or runner selector. Skipped, disabled, or timed-out tests never count as proof.
 14. **Focused first, widen on shared impact**: Run targeted tests first during development. Widen to the full suite only when shared contracts or global infrastructure change.
 15. **Report verifiable evidence**: Always report the exact command run, exit code, passing/failing test count, and duration.
-16. **Lane-gated mutation probes (default 3)**: On sensitive or Full Lean features, verify test quality by introducing at least 3 mutation probes to confirm tests fail when logic is altered.
+16. **A test must fail when its rule is wrong**: Check this for every rule. Use mutation probes only when a test's value is in doubt or the user asks, always in a scratch copy; there is no quota.
 17. **Clean environment and isolation**: Every test must leave the environment clean. Isolate database changes, roll back transactions, clear file artifacts, and restore mocks.
 18. **Linear, obvious test logic**: Test code must be straightforward and readable. Avoid conditionals, loops, or complex helpers inside test bodies.
 19. **Repo stack skills own runner mechanics**: Runner flags, test file locations, snapshot conventions, and UI testing libraries are dictated by the target repository's stack skills.

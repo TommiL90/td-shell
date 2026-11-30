@@ -51,7 +51,7 @@ The shell guard's routine default confirmation is skipped for reversible deliver
 - Destructive operations retain fresh confirmations or hard denial: recognized SQL DROP/TRUNCATE and broad deletion, recursive removal, destructive Git and other guarded operations are not waived. The only exception is [temp scratch removal](#temp-scratch-removal). Explicit configured confirmations/blocks and sensitive-path protection remain.
 - Current explicit human restrictions, repository policy, project trust and authorized scope still apply. Scope expansion, privacy-sensitive disclosure and genuinely unresolved consequential product choices require a human decision.
 - Ambiguous destinations or credentials remain unresolved. YOLO does not invent a remote, deployment destination, account or credential, nor authorize discovery or reuse of ambient credentials.
-- `ask_user` tools, provider consent, maintenance/recovery authorization and opaque-token choices are never automatically answered. Code review and independent verification remain required by lane and risk.
+- `ask_user` tools, provider consent, maintenance/recovery authorization and opaque-token choices are never automatically answered. The one independent review at Lean closure remains required.
 
 Children retain only their bounded delegated scope. They cannot activate or inherit YOLO, and receive no independent delivery permission.
 

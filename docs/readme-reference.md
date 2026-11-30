@@ -11,24 +11,24 @@ Organic Driven Development (ODD) keeps explore → implement → proportionate c
 
 The project owns workflow/lane names, plan/check formats and paths, tracking, acceptance criteria and delivery. Builtin mechanisms complement that harness, not a second lifecycle. Reuse existing artifacts and identifiers; do not create duplicate plans, task tracking or Engram indexes. Respect explicit incompatible project procedures and clarify only unresolved conflicts. No adapter/configuration architecture is required. Runtime safety, confinement, writer Allowed edit surfaces and human git confirmation remain binding.
 
-The primary-session prompt uses ODD as fallback defaults for undefined aspects. When project routing is undefined, select Direct, Checks-only, or Full Lean by risk and uncertainty; the list below summarizes those defaults, not mandatory parallel steps.
+The primary-session prompt uses ODD as fallback defaults for undefined aspects. When project routing is undefined, select Direct, Lean brief, or Lean plan by what is undecided, risk, and whether the request plus `git diff` is enough to finish; the list below summarizes those defaults, not mandatory parallel steps.
 
 1. **Authorize** — read-only unless implementation is authorized; ask one clarification when intent is ambiguous.
 2. **Explore** — read existing code and requirements first, proportionately to the request.
 3. **Resolve uncertainty** — optional research or one focused product question only for a real unresolved decision.
-4. **Classify** — use only small or large by the Task Size section: small when understood, risk is contained, and the work could be resumed from the request plus `git diff`; large only when that resume test fails. Counts never classify. Reassess cumulative discovery after each batch: a fired evidence-budget trigger takes precedence over initial size, including for read-only requests. Preparation for an already understood inline write stays inline; further discovery does not use that exception.
+4. **Classify** — use only small or large by the Task Size section: small when understood, risk is contained, and the work could be resumed from the request plus `git diff`; large only when that resume test fails. Counts never classify. Then pick the level: Direct for small work, Lean brief for settled high-risk work, and Lean plan for large work or a design that still needs approval. Reassess cumulative discovery after each batch: a fired evidence-budget trigger takes precedence over initial size, including for read-only requests. Preparation for an already understood inline write stays inline; further discovery does not use that exception.
 5. **Track before the first write** — create the feature document and Engram mirror automatically for large work, and tell the user in one line.
-6. **Implement task by task** — route each task through the smallest safe lane, using applicable test-first and functional checks. Never stage, commit, or push unless explicitly requested by the user in the current turn.
-7. **Close** — report the verified outcome, failed/pending checks, and the next step. Full Lean needs independent verification of every C# item before closure; missing proof means INCOMPLETE.
+6. **Implement task by task** — route each task through the smallest safe path, using applicable test-first and functional checks. Never stage, commit, or push unless explicitly requested by the user in the current turn.
+7. **Close** — report the verified outcome, failed/pending checks, and the next step. Lean work needs one independent review and one fix pass; without the review, it is INCOMPLETE.
 
-- **One feature document:** `.agents/designs/features/<feature-name>/` holds plan.md, checks.md, proofs.md, state.json and the objective, problem, why, scope, constraints, actionable checklist with stable IDs and acceptance criteria, verification evidence, progress, and next step. Project-scoped Engram topic `features/<feature-name>/state` mirrors the full document and repository-relative locator. Keep concise rationale for meaningful accepted changes here, not a separate plan or exhaustive journal. Accepted user, review, or verification changes update intent and tasks together; preserve valid completed work, add new tasks or reopen invalidated items with reasons. Findings alone do not authorize expansion or acceptance. Routine corrections stay with their tasks; checkoffs require observed proof.
+- **One feature document:** `.agents/designs/features/<feature-name>/` holds `feature.md` for large work, next to the `tlc-spec-lean` request.md, plan.md and review.md. `feature.md` has the objective, problem, why, scope, constraints, actionable checklist with stable IDs and acceptance criteria, verification evidence, progress, and next step. Project-scoped Engram topic `features/<feature-name>/state` mirrors the full document and repository-relative locator. Keep concise rationale for meaningful accepted changes here, not a separate plan or exhaustive journal. Accepted user, review, or verification changes update intent and tasks together; preserve valid completed work, add new tasks or reopen invalidated items with reasons. Findings alone do not authorize expansion or acceptance. Routine corrections stay with their tasks; checkoffs require observed proof.
 - **Recovery:** write local progress first and read back both copies; writes are not atomic. Unavailable Engram leaves an explicit pending mirror, not invented success or a block on unrelated safe work. Before implementation or resume, the parent reads full feature memory and the actual task file, reconciles code and evidence, and preserves conflicting versions. Pass the locator and relevant context; workers read the document before edits. The existing Todo UI is a projection, not another authority.
 - **Task size:** about 400 authored changed lines (additions plus deletions) is advisory only, not a cap, acceptance criterion, automatic stop, forced split, or review trigger. Keep coherent behavior with tests and docs, explain natural overages, and continue under existing PR policy. Forward this instruction to workers; never remove whitespace, comments, or tests, minify, invent abstractions, or split artificially for cosmetic savings.
 - **Delegation boundary:** the parent delegates a writer for tracked tasks only for a reason (parallel units or context), never for size, file count, or a price ratio, and a second direct path alone is not a runtime refusal. The runtime cannot infer whether an edit is mechanical from write history. Validate consequential premises before building, reuse relevant sibling findings, run focused checks while iterating, then the applicable full suite at closure. This is effort guidance, not a hard token or line budget.
 - **Research:** optional research addresses a named uncertainty. Establish problem, intended outcome, constraints, and current evidence; inspect code and adapt depth to consequence, not fixed questionnaires or rounds. The parent asks one focused product question only when needed, then waits; workers return gaps. Use available authorized documentation/web tools, prefer primary sources, and attribute claims to URLs/code locations. Distinguish facts, assumptions, contradictions, freshness, and gaps; return a recommendation, tradeoffs, open questions, and implementation implications. Forward these instructions to a fresh general worker. Unavailable evidence pauses only unsafe dependent decisions. Research stays read-only; a brief proposal is needed only for a real decision.
 - **Assumptions:** at most one scoped independent read-only challenge for a high-consequence unproven premise, including a small security-critical change. Deterministic failures need fixes, not debate.
 - **TDD:** use test-first for runnable deterministic behavior with a clear expected result: observe RED for the intended reason, then GREEN and focused refactoring. Preserve touched behavior and forward the exact authorized runner. Passive documentation or an unavailable runner needs a specific exception and proportionate structural or functional verification; never invent proof.
-- **Checks:** functional checks run per task; a TODO checkbox never triggers a review cycle. Use `requesting-code-review` only at the final checkpoint or on request, with independent verification by lane and named risk.
+- **Checks:** functional checks run per task; a TODO checkbox never triggers a review cycle. Use `requesting-code-review` only on request. Lean work gets one independent review per feature.
 - **Delivery:** resolve the `delivery` skill by name. Commit only when asked, usually after code review. Recommend a split only when `diff_budget` reports >400 production lines and >=2 independent units. Give one concise recommendation, not a menu or automatic chain. Keep coherent behavior with tests/docs and follow the destination repository's policy. No recommendation authorizes staging, commits, push, PR creation, or merge.
 
 ```mermaid
@@ -53,8 +53,9 @@ flowchart TD
     N --> O[Record truthful results; update tracked intent, tasks and mirror]
     O --> P{Authorized work remains?}
     P -->|Yes| M
-    P -->|No| Q[Final checkpoint code review]
-    Q --> V[Independent verification by lane and named risk]
+    P -->|No| Q{Lean brief or Lean plan?}
+    Q -->|No| Y
+    Q -->|Yes| V[One independent review and one fix pass]
     V --> Y[Report proof and pending checks; commit only on request]
     Z[Resume] --> AA[Full feature memory and actual task file]
     AA --> AB[Reconcile requirements, code, proof and conflicts]
@@ -170,7 +171,7 @@ Tomidev is a coding-agent harness that explores, implements authorized changes, 
 | **Skill discovery registry**   | Maintains a shared disk index and a separate Pi session-effective view for selecting and delegating exact skill paths. |
 | **Skill creation workflow**    | Provides the `gentle-ai-skill-creator`/`gentle-ai-skill-improver` skills, `/skill-creation` prompt, and packaged style guide for LLM-first skills. |
 | **Delivery guidance** | Commits only on request, usually after code review; one measured split recommendation when warranted. |
-| **Code review and verification** | Selected read-only review lenses, blind judges for consensus, and independent verification at Full Lean closure. |
+| **Code review and verification** | Selected read-only review lenses, only on request; judges for difficult or ambiguous plans; and one independent review at Lean closure. |
 | **Runtime safety**             | Blocks destructive shell commands (quoted data such as `echo "rm -rf /"` is not an operation), asks you to confirm every git commit or push in one dialog that names the exact command and repository, in every permission mode (headless and child sessions cannot approve one), asks for confirmation for sensitive operations, and blocks direct read/write/edit/grep/find/ls access to sensitive paths (the guard checks the tool's `path` input, so a search scoped to a directory still reads whatever that directory contains, and bash is not covered). Blocks writing a test file that reads git history at a literal commit or points `TMPDIR` inside the working directory (including a relative path such as `.tmp`, `./.tmp`, or `tmp/x`), in the primary session and in subagents. |
 
 ### Commit and push confirmation
@@ -749,7 +750,7 @@ Typical flow:
 1. **Install and inspect.** Install `tomidev`, open Pi in the target repository, then run `/td:status` or `/td:doctor`.
 2. **Use ODD.** Explore and clarify proportionately; track large work in one feature document with a full Engram recovery copy.
 3. **Build with evidence.** One focused writer implements authorized scope using the forwarded TDD mode/source/runner. Enabled TDD requires observed RED → GREEN → REFACTOR; disabled still runs functional checks. Test presence is not activation.
-4. **Review at the final checkpoint or on request.** Use `requesting-code-review`, with lenses selected by the orchestrator and independent verification by lane/risk.
+4. **Review once.** Lean work gets one independent review and one fix pass. Use `requesting-code-review` only on request, with lenses selected by the orchestrator.
 5. **Deliver only as requested.** Never stage, commit, or push without the user's explicit request; follow the `delivery` skill and repository policy.
 
 > **Report observed proof, not an agent's assurance.** Reviewers inspect the diff read-only; the verifier checks obligations independently. Dangerous-command safety, human consent, and repository delivery policy remain binding.
@@ -791,7 +792,7 @@ parent git/status + clarify → one worker writes authorized fixes → focused v
 
 "Runtime-enforced" means an admission-time check inside one Pi process: when `subagent_run` or `subagent_continue` queues a bounded writer, it is rejected if a queued or running writer of the same parent process, in the same worktree, has an overlapping `## Allowed edit surfaces` entry. Writers are keyed by their canonical worktree root (the realpath of the Git worktree root, or the realpath of the cwd outside Git), so a subdirectory cwd, the root itself, and a symlinked spelling count as one worktree. It is not a write-time guard: it does not stop a writer from editing outside its declared surfaces, and separate Pi parent processes do not coordinate with each other. Overlap is conservative: an entry also covers everything under it, a whole-segment `**` covers any depth, while `**` inside a segment (for example `src/**.ts`) matches within that one segment, like minimatch. Entries compare in Unicode NFC. Entries with bracket classes, extglob groups, backslashes, or nested, unbalanced, or `/`-spanning braces overlap every other entry, and a wildcard never proves two entries disjoint when either contains non-ASCII characters. A quarantined writer whose process exit is unconfirmed keeps its surfaces until the exit is confirmed; a process that survives quarantine keeps both its surface claim and its concurrency slot until its exit is observed, which can last for the parent's lifetime.
 
-Writer handoffs identify the authorized scope, exact allowed edit surfaces, feature artifacts under `.agents/designs/features/<feature>/` when applicable, and the checks to run. Verifier handoffs identify the actual named risk and C# obligations. These are workflow requirements, not legacy document-path or risk-declaration admission gates; never invent risk or tracking artifacts merely to launch a helper.
+Writer handoffs identify the authorized scope, exact allowed edit surfaces, feature artifacts under `.agents/designs/features/<feature>/` when applicable, and the checks to run. Verifier handoffs identify the Lean level or actual named risk and the acceptance criteria. These are workflow requirements, not legacy document-path or risk-declaration admission gates; never invent risk or tracking artifacts merely to launch a helper.
 
 The admission only sees launches that happen, so a settle reminder covers the run that declares a high-risk item and never launches the verifier. At `agent_before_settle` in the primary session, when the run's final assistant message declares `Risk: item N` with the same grammar and no `subagent_run` call for `gentle-ai-verify` was attempted during the current user prompt (an admitted or a rejected launch both count), Gentle AI appends one visible reminder and requests one continuation. The reminder names the item, says to launch `gentle-ai-verify` with the `Risk: item N` line in its `task`, states that a user's visual or manual approval does not replace technical verification, and says to close with **Needs your decision** naming the missing proof when verification is unavailable. It is sent at most once per user prompt, so the continuation never loops; a new user prompt resets it, a steer during the run does not. `Risk: none`, no declared item, an aborted or failed run, and subagent children get no reminder.
 
@@ -815,7 +816,7 @@ The names are short because Unix socket paths created under `TMPDIR` are limited
 
 ### Review in Tomidev Shell
 
-Run `requesting-code-review` at the final checkpoint or on explicit request, never per task. The orchestrator selects independent read-only lenses for the touched surface:
+Run `requesting-code-review` only on explicit request. The one Lean review is the final checkpoint. The orchestrator selects independent read-only lenses for the touched surface:
 
 | Lens | Focus |
 | --- | --- |
@@ -824,15 +825,15 @@ Run `requesting-code-review` at the final checkpoint or on explicit request, nev
 | `review-reliability` | Correctness, errors, resource lifecycle, concurrency |
 | `review-resilience` | Timeouts, dependency failures, degradation, recovery |
 
-The final checkpoint is the closure of Full Lean work, after the verifier reports PASS and before delivery. When work in another lane closes with a named high-risk item (`Risk: item N`), the orchestrator offers the review in one line; it runs only when you accept. Lenses are selected by consequence, one lens per touched concern, with one written reason.
+Lenses are selected by consequence, one lens per touched concern, with one written reason.
 
 Findings use Critical/Important/Minor with file:line, mechanism, impact, fix, simplification tags, and a Ready verdict, as the `requesting-code-review` skill defines. Critical and Important findings also declare a cause (`introduced`, `pre-existing`, `unknown`) and an evidence class (`deterministic`, `inferential`): only introduced findings count toward the verdict, and pre-existing ones are listed as follow-ups that never block. Reviewers do not edit.
 
 The orchestrator directed the change, so it does not reject a severe finding alone. Before any correction, Critical and Important findings go in one batch to `review-refuter`, an independent read-only agent that answers each with `corroborated`, `refuted`, or `inconclusive` and proof. Corroborated findings get one correction batch and one recheck limited to those findings; refuted ones are dropped citing the proof; inconclusive ones become one decision for you. A lens that fails or cannot inspect the diff is reported as not reviewed and never counts as ready. `review-refuter` takes its model from the profiles panel like any other agent.
 
-For substantial planned work, two blind judges (`jd-judge-a`, `jd-judge-b`) review the same project plan before execution, even if the repository does not define plan judges. Use its existing format and acceptance IDs; incorporate findings into that artifact, never a duplicate plan. Respect explicit incompatible project review rules. Trivial/direct work needs no new plan or judge loop. Where project routing is undefined, Full Lean requires judges before freezing `plan.md` and `checks.md`, and on sensitive diffs. Neither sees the other's findings. Under `consensus`, the orchestrator accepts and adjusts artifacts or rejects with evidence, then returns refinements for critique. Consensus means both judges report no open severe findings. After 3 rounds without consensus, stop and ask the user with the unresolved debate. The orchestrator refines plan/checks before delegating execution to the worker. Checks-only may use this loop for bounded high-risk contracts; Direct never does.
+When a Lean plan is difficult or ambiguous, two blind judges (`jd-judge-a`, `jd-judge-b`) review the **same project plan before execution** and before you approve it, even if the repository does not define plan judges. A clear plan gets no judges, whatever its size, and neither do Direct or Lean brief. Findings go into that plan, not a second one; the orchestrator accepts them or rejects them with evidence. The loop stops as soon as neither judge has an open severe finding. After 3 rounds without consensus, it stops and asks you. Explicit incompatible project review rules are respected.
 
-Project acceptance and delivery gates take precedence; builtin lane rules fill undefined aspects. Full Lean closure requires a fresh independent `gentle-ai-verify` PASS on every `checks.md` C# item; otherwise the feature is INCOMPLETE. A named high-risk item also requires independent verification in any lane. Writer self-checks and the parent's spot check still run. Code review never replaces functional checks or independent verification, and never authorizes staging, commits, or publishing. See [verification rules](../assets/orchestrator-verification.md) and the `tomidev` skill.
+Project acceptance and delivery gates remain authoritative; these levels fill gaps only. Lean closure requires one fresh independent `gentle-ai-verify` review per feature and one fix pass; without the review, the feature is INCOMPLETE. A named high-risk item makes the work at least Lean brief; it does not add another review. There is no second review unless you ask, so the report names any unreviewed fix to access, tenant isolation or stored data. Writer self-checks and the parent's spot check still run. Code review never replaces functional checks or the Lean review, and never authorizes staging, commits, or publishing. See [verification rules](../assets/orchestrator-verification.md) and the `tomidev` skill.
 
 ## Package-managed agents and optional research
 
@@ -1406,8 +1407,8 @@ Use it when you want skills available normally but do not want Gentle AI to refr
 
 ## Included skills
 
-- `tomidev` — lanes, feature artifacts, orchestration, and safety.
-- `tlc-spec-lean` — project-agnostic plan/checks/build/verify workflow.
+- `tomidev` — task levels, feature artifacts, orchestration, and safety.
+- `tlc-spec-lean` — project-agnostic plan/build/review workflow.
 - `testing` — applicable test-first, preservation, and proof discipline.
 - `clean-code` — language-agnostic code-generation style.
 - `requesting-code-review` — selected review lenses and structured findings.
@@ -1470,7 +1471,7 @@ To opt out:
 | `assets/orchestrator-delegation.md` | Lazy-loaded delegation card read when the parent delegates: the mirrored gentle-ai triggers, handoff, launch, and Key Learnings rules. |
 | `assets/orchestrator-delegation-reference.md` | Lazy-loaded delegation reference read only when named: per-action table, Work Routing Ladder, background policy, runtime bindings, canonical workflows. |
 | `assets/orchestrator-tracking.md` | Lazy-loaded large-task ODD tracking: authorization, research, checks and consent, phase signaling, and request-only delivery. |
-| `assets/orchestrator-verification.md` | Lazy-loaded lane/risk verification, blind judges, review lenses, and writer verification contract. |
+| `assets/orchestrator-verification.md` | Lazy-loaded level/risk verification, blind judges, review lenses, and writer verification contract. |
 | `assets/orchestrator-writer.md` | Lazy-loaded allowed edit surfaces and scoped worker dispatch. |
 | `assets/orchestrator-prompts.md` | Lazy-loaded lossless blocking-prompt relays and Gentle AI provider defect handoff. |
 | `assets/orchestrator-memory.md` | Lazy-loaded ODD feature continuity and memory lifecycle rules. |

@@ -18,7 +18,7 @@ test("full delegation continues a progressing worker instead of launching one pe
 
 test("the verify correction batch resumes the writer that made the change", () => {
 	const verification = read("assets/orchestrator-verification.md");
-	const correction = verification.split("\n").find((line) => line.startsWith("5. **One correction**"));
+	const correction = verification.split("\n").find((line) => line.startsWith("5. **One fix pass**"));
 	assert.ok(correction, "the parallel review protocol keeps its correction step");
 	assert.match(correction, /`subagent_continue`/);
 	assert.match(correction, /never a new worker per fix/);

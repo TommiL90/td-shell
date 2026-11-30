@@ -1,126 +1,151 @@
 ---
 name: tlc-spec-lean
-description: Proportional feature delivery with approved intent, frozen observable checks, implementation and independent verification. Use for complex or sensitive work, checks-only agreed, compatible behavior, or explicit Lean invocation. Direct trivial work uses focused verification without feature artifacts.
+description: 'Spec-driven feature work that freezes what must be true and frees how it is built: one human-reviewed plan with EARS criteria, path, entities, interface and one-way doors; then the build, one vertical slice at a time; then one review by a fresh sub-agent and one fix pass. Use when the user says "tlc-spec-lean", "plan feature", "specify feature", "build this plan", or "review this work". Also use it when the task level is Lean brief or Lean plan. Do NOT use for Direct work, standalone design documents unattached to a feature, architecture decomposition analysis, or work that already has a task list or checklist to execute.'
 license: CC-BY-4.0
 metadata:
-  author: Tech Leads Club; tomidev adaptation
-  version: '2.1.0'
+  author: Tech Leads Club - github.com/tech-leads-club
+  version: '3.2.0-tomidev.1'
 ---
 
-# Spec Lean
+# Tech Lead's Club - Spec, Lean
 
-Freeze obligations, allow the implementation path to evolve, and prove the result independently.
-Read the repository AGENTS.md first. Technical skills remain the authority for their
-surface. When this skill is selected by the project or user, its lifecycle, artifact schema and validators below apply. Do not impose this schema or its validators on a different project workflow. Integrate proportional builtin judges over the project's same plan before execution where compatible; the orchestrator incorporates findings there using the consensus protocol. Do not create a parallel Lean plan or tracking index solely to obtain review. See [provenance](UPSTREAM.md).
+Local changes are listed in [UPSTREAM.md](UPSTREAM.md). Read the repository AGENTS.md first; its
+technical skills and gates apply. When this skill is selected by the project or user, its lifecycle
+and artifacts apply. Do not impose this schema or its validators on a different project workflow.
 
-## Route by risk and uncertainty
+Freeze what must be true. Free the build. Have someone who did not build it look. Derived from
+tlc-spec-driven 3.3.0 (Felipe Rodrigues), tlc-plan, and tlc-implement.
 
-- **Direct:** clear, reversible copy/style/docs/mechanical edits or a surgical fix with one obvious
-  proof. State scope, implement, run focused checks. No plan, mutation quota or feature review.
-- **Checks-only:** agreed behavior and a compatible change with several observable obligations,
-  even across repos. Write checks.md with Intent; skip plan.md. For a shared interface, record the
-  contract briefly in checks.md and prove both sides. Build and independently verify that scope.
-- **Full Lean:** unclear requirements, unresolved contract or architectural decisions, new workflows,
-  breaking cross-repo changes, a change to who may see or edit something (auth/tenant/permissions),
-  persistence/schema or hard-to-reverse destructive behavior. Plan → Checks → Build → Verify.
-  Explicit Lean invocation follows its requested phases. File or repo count never decides the lane.
-- A new field or input gated by an existing role/tenant check, with a default that preserves current
-  behavior, does not change permissions. Choose the lane before writing any plan and reassess it
-  when a clarification changes risk or scope. When a bounded look cannot tell whether a Full Lean
-  trigger applies, choose Full Lean and say why.
+```
+┌──────┐   ┌───────┐   ┌────────┐
+│ PLAN │ → │ BUILD │ → │ REVIEW │
+└──────┘   └───────┘   └────────┘
+ a human    slice by    a fresh sub-agent, then one fix pass
+            slice
+```
 
-Decide the lane and the review risk before writing artifacts, and record both on one line at the
-top of plan.md (or of checks.md Intent for Checks-only): `**Lane**: <lane> · **Risk**:
-bounded|sensitive - <one-line reason>`. The Verifier may challenge that choice.
+The common failure of a coding agent is a requirement that never reached the work, followed by a
+completion claim. Most of it is decided before any code: a product decision nobody asked, a
+sentence of the request no criterion carries, a rule left where no test reaches. So the budget
+goes into one plan a human approves, and into one reader who did not write the code. There is no
+task breakdown, no checklist of proofs and no gate after the build: the builder takes the plan's
+slices one at a time, end to end, and works as it sees fit inside each.
 
-- **sensitive:** the change alters an authorization or isolation *decision* (guards, role or
-  tenant/group policies, filters, who may access a field), a schema/migration, destructive
-  behavior, or a breaking or hard-to-reverse cross-repo contract change.
-- **bounded:** everything else in Checks-only/Full Lean, including additive changes that rely on
-  unchanged policies (a non-secret field in an existing projection, a new optional input).
-- When unsure between the two, choose sensitive and say why.
-- Checks-only is always bounded: every sensitive trigger is also a Full Lean trigger.
+## Rules
 
-One adequate approved design is enough. Existing user authorization carries forward; do not reopen
-settled decisions. Ask only about material unresolved product/design decisions or explicit gates.
-Read-only review does not authorize implementation. Never auto-commit, push, deploy or mutate data.
-Record real user approvals and scope decisions in the existing plan or checks when applicable, with
-date and source; quote the user only when their actual words are available. Never invent consent,
-require a new approval for an already authorized action, or retrofit an exact format onto old plans.
-When an explicit approval gate is required for a new plan, use `**Approval gate**: required` and
-`**Authorization**: <date, real user authorization and source>` in plan.md. An existing applicable
-authorization may be recorded; do not request it again. Both checks and closure validate the
-record's presence only: a script cannot authenticate consent or determine its scope.
+These hold even if no reference file is read.
 
-## Invariants
+1. **Every product decision is asked before the plan is presented**, with your recommendation.
+   An assumption saves no question. Answers are not the approval: the plan that holds them is
+   presented again. The user's approval is written in plan.md as
+   `**Approved**: <date> - user: "<their words>"` - never one the user did not give.
+2. **Rules run where the repo's tests reach.** What changes an outcome - including filtering,
+   searching, sorting and counting - lives in a layer the tests cover, and each rule has a test
+   that fails if the rule is wrong. Tests assert what the criteria say, not what the code happens to
+   do. A test changes only with the claim it proves; changing one to make a suite pass hides the
+   failure it exists to show - stop and ask.
+3. **A capture, frame or live site that comes with the request binds** unless the user called it
+   inspiration. A binding source is changed only by the user. Removing, renaming or departing from
+   something it draws is asked, recorded as a decision in `.agents/designs/STATE.md`, and listed in the
+   plan's `## Differences from the source` with `Confirmed: y - AD-NNN`.
+4. **The build goes slice by slice.** S1 first, thin and end to end - route, rule, tests, screen -
+   then one slice per pass, each written on the plan's `**Slices done:**` line before the next;
+   never one layer for every slice first ([build.md](references/build.md)). **The work is done
+   when** the repo's own gates for the change pass, a screen has been used in a browser at its
+   captures' size, and the review is closed by one fix pass. A commit is not part of done.
+5. **The reviewer is a fresh sub-agent, never the author**, and it always runs, once per feature.
+   It gets the request, the plan and a fixed prompt, and decides itself how to check
+   ([review.md](references/review.md)).
+6. An approved plan authorizes local edits only. Staging, commits, `git push`, deploy and
+   production data changes each need the user's explicit request.
+7. **The files hold the run; the chat does not survive a compaction.** The user's request goes into
+   `request.md` verbatim before anything else - the reviewer gets it from there, never from memory.
+   Each answer goes into the plan in the turn it arrives; what the user settles while you build goes
+   on the plan's `**Settled mid-build:**` line in their words; a choice you make while building that
+   a later feature must follow goes into `.agents/designs/STATE.md` when you make it; the review goes on the
+   `**Review:**` line before it is sent, and the fix pass on the `**Fix pass:**` line before the
+   report. After a compaction or in a new session, re-read this file and the current phase's
+   reference, then resume from the files ([memory.md](references/memory.md)).
 
-1. Each check states one observable claim and its decisive proof. Tests come from requirements,
-   not from copying the implementation. Keep technical test-first policies where applicable.
-2. Freeze checks after validation. Append discovered obligations. Changing an agreed obligation
-   requires explaining the requirement change; do not weaken a test to hide a regression.
-3. Proofs apply to an explicit content-addressed working-tree scope, including dirty/untracked
-   code, tests, dependencies, config/schema and obligation/probe files. No clean tree or commit
-   is required. Include every relevant input in state.json; hashes cannot discover omitted inputs.
-4. A fresh independent Verifier reviews checks, real diff and assertions. Record actual agent_id;
-   never invent a handoff. Sensitive work also needs distinct test-quality and code-quality
-   reviewers. See [review responsibilities](references/independent-quality-review.md).
-5. Mutations default to 3 for behavior work. Select meaningful probes where a wrong rule could
-   stay green. Docs/mechanical-only work can declare 0 with a concrete N/A reason. Mutations run
-   in a disposable copy, including dirty/untracked inputs; never mutate the live working tree.
-   A timeout, missing test, skipped test or broken runner does not prove a mutant was killed.
-6. Binding visual sources remain binding. Save actual runtime pictures at their source layout
-   size and request independent picture comparison when relevant; see verify-screens.md.
-   Browser access is conditional on runtime evidence needed, not part of harness installation.
-7. Completion requires current passing proofs and validate_verification.py exit 0. Missing
-   independent reviewers or environment evidence means INCOMPLETE, never an invented PASS.
-8. Reuse unchanged current evidence; rerun affected or stale checks. No repeated clean-pass loops.
-   A script validates structure/state and exits, not semantic correctness or reviewer authenticity.
-9. Persist delegated roles, exact assigned scope, state and dispatched/returned status in feature
-   `handoff.md` before dispatch and after return. It is a mutable report, excluded from input hashes;
-   keep frozen checks and proofs in their existing files. After compaction re-read this skill and the
-   active phase reference, then resume from artifacts and current state, not inferred chat history.
-10. When a visual reference binds, capture at its actual viewport and scale, without resizing a
-    larger screenshot afterward. A fresh independent reviewer judges the actual images; typography
-    unexpectedly smaller can indicate a resized capture and warrants retaking or investigation.
-    Bind review before/after to the scoped working tree and image bytes; screenshots alone cannot
-    prove their viewport or detect resizing automatically. See verify-screens.md.
+## Artifacts
 
-## Local artifacts
+```
+.agents/designs/
+├── STATE.md                    # Decisions log (AD-NNN)
+└── features/<feature>/
+    ├── request.md              # the user's request, verbatim, saved before anything else
+    ├── plan.md                 # problem, shape, surface, doors, criteria; approval, slices, settled, review, fix pass lines
+    ├── captures/               # binding source files
+    └── review.md               # the reviewer's verdict and findings
+```
 
-Use .agents/designs/features/<feature>/ for plan.md (full lane), checks.md, state.json,
-proof-state.json, proofs.md, mutations.json and verification.md. Captures and screens.md are
-conditional. Keep STATE.md/lessons.json/LESSONS.md at .agents/designs/ when needed. Existing
-specs/plans/validations remain usable; do not mass-convert or create duplicate feature truths.
-All harness, designs and memory identity files stay local and ignored; never stage or publish.
+All of `.agents/designs/` stays private and git-ignored. Under the request, `request.md` also notes
+the base commit and any path already modified before the build.
 
-## Commands
+## Levels
 
-Resolve <skill-dir> to this directory. Use Python 3.9+ and Git. Prefix shell invocations with rtk.
-Append --root <repo> to each feature/script command in the table when outside that repo.
-Never run Git at the workspace root. selftest.py uses its own scratch repo.
+Use the task levels the project defines; otherwise these. Never decide by the number of files, lines,
+repositories or tests. Direct work (understood, not high risk, and someone could finish it from the
+request and `git diff` alone) does not use this skill.
 
-| When | Script and arguments |
+- **Lean brief** (high risk, but every decision is settled and someone could finish it from the
+  request and `git diff` alone): skip `plan.md`. Write each decision and, for high-risk work, the cases that must
+  fail under the request in `request.md`, build, and still send the one review with `request.md` as
+  its only spec. `request.md` then carries the `**Review:**` and `**Fix pass:**` lines.
+- **Lean plan** (after asking, the design still needs the user's approval; or a hard-to-reverse
+  choice has no agreed shape; or the request and `git diff` alone would not be enough to finish):
+  all the phases below. If the host adds a plan review, such as judges for a difficult or ambiguous
+  plan, it happens before the plan is presented and changes that same plan.
+
+A decision the user already made is recorded, not asked again. A feature across repositories has
+one request or plan, in the repository that owns the contract, and one review covering them all.
+
+**Moves, migrations and refactors.** Current behavior is the spec. Before building, compare the old
+and new flow of each caller: inputs, eligibility, outputs, side effects, errors, timeouts and config.
+Any difference nobody approved is a regression, even if it looks like an improvement; suggest
+improvements as follow-ups. If parity would keep a security or privacy problem, ask once. Each
+access or tenant control that moves needs its denied and cross-tenant cases written and tested.
+
+**Reviewer model.** Choose its capability by the difficulty of the review and tell the user which
+model and why. A model the user chose wins.
+
+**Features started on 2.1** (their folder has `checks.md` or `state.json`): do not convert them. If one
+is still open, finish it with the one review and fix pass, using its existing request, plan and
+`checks.md` as the spec. Save the result in `review.md`, with the `**Review:**` and `**Fix pass:**`
+lines at its top. Its old proofs and verdicts do not count as a current review.
+
+## Phases
+
+| Phase | What it produces | Reference |
+| --- | --- | --- |
+| Plan | problem, shape, surface, doors, criteria; the one stop for a human | [plan.md](references/plan.md) |
+| Build | slice by slice, S1 first: code and tests through every layer, used in a browser when there is a screen | [build.md](references/build.md) |
+| Review | a fresh sub-agent's verdict, then one fix pass and the report | [review.md](references/review.md) |
+
+Decisions and resuming: [memory.md](references/memory.md).
+
+## Scripts
+
+Resolve `<skill-dir>` as the directory containing this `SKILL.md` and run
+`python3 <skill-dir>/scripts/<name>.py`. Pass `--root` when cwd is not the project root. A non-zero
+exit means stop and fix. Run a script rather than read it: its messages say what to change. On
+Windows, where `python3` may be the Microsoft Store alias, run `python` or `py -3`.
+
+| When | Command |
 | --- | --- |
-| Full plan ready | validate_plan.py <feature> |
-| Obligations ready | validate_checks.py <feature> |
-| Before proofs | state_identity.py <feature> --base <base-ref> --file <each-relative-input> --implementer <actual-id> --risk bounded\|sensitive --context <runtime/dependency-context> |
-| Run mechanical proofs | check_proofs.py <feature> [--mutations <feature>/mutations.json] |
-| Before / after visual review | screen_state.py capture <feature> / screen_state.py confirm <feature> |
-| Final closure | validate_verification.py <feature> |
-| Only after user requests a commit | check_commit.py --message <message> |
-| After script changes | selftest.py |
+| Before presenting the plan | `validate_plan.py <feature>` |
+| Only when the user asks for a commit, and the repo uses Conventional Commits or has no convention | `check_commit.py --message "<msg>"` - it also names untracked files and what follows the commit |
+| After editing a script or the plan template | `selftest.py` |
 
-The state command declares scope; check_proofs captures it before/after execution. Changing HEAD,
-base, scoped bytes/modes, controls or probes invalidates evidence. Scope config/lockfiles too.
-Record external runtime versions/environment in context; explicitly reissue context and rerun when
-those change. Generated reports are excluded to avoid circular hashes.
-Lead the final report with the actual final validation result; a failed or incomplete gate is not PASS.
+## Requires
 
-## References
+| Needs | For | Without it |
+| --- | --- | --- |
+| Python 3.8+ (standard library only) | `validate_plan.py`, `check_commit.py` | read the template in plan.md against your plan, and the commit rules in build.md against each message, by hand |
+| sub-agents | the review | run the review prompt in a new session, or hand it to the user, and say so in the report |
+| a browser the agent can drive | using a screen at its captures' size | hand the steps to the user |
 
-[Plan](references/plan.md) · [Checks](references/checks.md) · [Build](references/build.md) ·
-[Verify](references/verify.md) · [Screens](references/verify-screens.md) ·
-[Engram and decisions](references/memory.md) · [Delivery size](references/delivery.md).
+## Output
 
-When the host lacks independent agents, request a fresh separate review session and report the
-pending gate. Never silently fall back to self-verification. Ordinary direct edits do not need it.
+Produce the artifact; do not narrate the phase. Lead with the verdict and state decisions plainly.
+Section headings stay in English; prose follows the project; identifiers are never translated.

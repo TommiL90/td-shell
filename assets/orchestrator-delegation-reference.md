@@ -53,8 +53,7 @@ Progress is published automatically from the todo list: never call `orchestrator
 | Write a unit with a Writer rule reason | — | ✅ one bounded writer per unit |
 | Bash for state (`git`, `gh`) | ✅ | — |
 | Focused test and suite of the change being made | ✅ in one command | — |
-| Named high-risk item (`Risk: item N`) | — | ✅ independent `gentle-ai-verify` |
-| Checks-only or Full Lean closure (`Closure: Checks-only` or `Closure: Full Lean` in the task) | — | ✅ independent `gentle-ai-verify` |
+| Lean closure (`Closure: Lean brief` or `Closure: Lean plan` in the task); a named `Risk: item N` is at least Lean brief | — | ✅ one independent `gentle-ai-verify` per feature |
 
 Check duration alone never triggers a verifier.
 
@@ -112,7 +111,7 @@ For generic mapping, follow the Evidence-budget rule in the delegation card.
 
 The canonical Writer rule under Delegation Triggers overrides the general runtime preference above.
 
-Delegate generic verification that executes or delegates commands per the Verification rule (trigger 3 under Delegation Triggers) -- the routing lives in `orchestrator-verification.md`, not here: the bounded writer always self-verifies via `## Verification`; a named high-risk item, or a Checks-only or Full Lean closure, also requires `gentle-ai-verify` (or the native `Agent` fallback, with the same read-only verification constraints, exact parent-authorized commands, and fallback reporting). `## Known environmental failures` follows the same definition as `gentle-ai-worker`'s Verification contract: exact pre-existing base failures reported as evidence, never blockers -- any other failing required command still forces `status: partial`. The change's own focused test and suite run inline. Separate exploration stays reserved for when the parent needs the map to decide or route; reading that prepares a write belongs with the writer making the change, consistent with the Delegation Rules table above.
+Delegate generic verification that executes or delegates commands per the Verification rule (trigger 3 under Delegation Triggers) -- the routing lives in `orchestrator-verification.md`, not here: the bounded writer always self-verifies via `## Verification`; a Lean closure (a named high-risk item is at least Lean brief) also requires one `gentle-ai-verify` run per feature (or the native `Agent` fallback, with the same read-only verification constraints, exact parent-authorized commands, and fallback reporting). `## Known environmental failures` follows the same definition as `gentle-ai-worker`'s Verification contract: exact pre-existing base failures reported as evidence, never blockers -- any other failing required command still forces `status: partial`. The change's own focused test and suite run inline. Separate exploration stays reserved for when the parent needs the map to decide or route; reading that prepares a write belongs with the writer making the change, consistent with the Delegation Rules table above.
 
 For delegation other than a large task's bounded writes, use the generic fallback: if `subagent_*` tools are unavailable, fall back to Pi's native `Agent` tool in the current runtime; never fall back to an external pane, terminal, session, window, or remote worker. The delegation trigger remains mandatory. If no delegation mechanism is available, stop the complex work and tell the user instead of silently continuing inline.
 

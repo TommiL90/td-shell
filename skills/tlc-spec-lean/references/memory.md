@@ -1,30 +1,51 @@
-# Decisions, lessons and Engram
+# Memory
 
-Engram supports memory across sessions; approved requirements, current plan/checks and live code
-remain authoritative. Use the official per-user integration installed with engram setup <client>.
-The client loads MCP and its supported plugin/protocol when a new session starts. No custom
-per-project activation command is required. The shared local database is ~/.engram/engram.db.
+Decisions that constrain future features outlive a session in `.agents/designs/STATE.md`. The user's
+request is in the feature's `request.md`. Where a feature stopped is in its `plan.md` lines - in
+`request.md`'s, when the change skipped the plan - and in the working tree.
 
-At session start resolve mem_current_project and compare it with the nearest .engram/config.json.
-Use its stable project_name for this repository. Search that project narrowly: mem_context for
-recent context, focused mem_search, then fetch only relevant observations by ID. Do not perform
-an unfiltered global recall by default. Cross-repo workspace decisions use workspace projects explicitly;
-repository knowledge stays in its own project. Check remembered claims against current code.
+## `.agents/designs/STATE.md`
 
-Use the host's actually exposed tools and the official adapter lifecycle. Codex/Claude/OpenCode
-plugins provide session handling; never invent a session ID or claim hooks ran without evidence.
-Follow the installed Memory Protocol for meaningful saves and summaries, respecting explicit user
-storage constraints and higher-priority host rules. Keep verified decisions/discoveries concise
-with project scope and stable topic_key; update evolving topics rather than duplicating history.
+```markdown
+# Project state
 
-Do not upload the database, enable Cloud/Git Sync, or export memory into client repositories.
-No tokens, secrets, customer payloads or bulk transcripts in observations. Project selection is
-logical organization, not a security boundary. If tools are unavailable or the project cannot be
-established, report the missing evidence and continue with the local task artifacts.
+## Decisions
 
-STATE.md may retain approved AD-NNN decisions. lessons.py can maintain focused local lessons
-when needed, without duplicating complete Engram histories or creating another workflow tree.
+| ID | Decision | Rationale | Status | Date |
+| --- | --- | --- | --- | --- |
+| AD-001 | Webhook ingest is idempotent on provider delivery id | replays are routine and cheap to dedup at the edge | active | 2026-02-14 |
+| AD-002 | Money is stored in integer cents | superseded by AD-007 | superseded by AD-007 | 2026-03-02 |
+```
 
-## Compaction and handoff
+Edit only the body of `## Decisions`; overwriting the file loses the log. Where the repo already
+keeps ADRs or a decision log, append there instead and do not start a second one.
 
-Keep actual approvals and decisions in the feature plan/checks with date and source; record real dispatched and returned roles in handoff.md. After compaction re-read the skill and current phase reference and reconcile artifacts against the live tree; never infer an approval or agent identity. Engram supplements these feature records.
+A decision belongs here when a future feature has to conform to it: a convention, a pattern, a
+constraint. Write it when the choice is made. An answer that departs from a binding source is one
+too: the Decision says what the product shows instead, the Rationale quotes the question and the
+option chosen, and the plan's `## Differences from the source` rows cite the id. A `Landing` door
+that reaches past the feature gets a row in each place: the shape in `Landing`, the constraint here.
+
+Every `active` `AD-NNN` constrains the work. Conform, or append an entry that supersedes it (set the
+old row's status to `superseded by AD-NNN`) and say why.
+
+## Resuming work - a new session, or after a compaction
+
+A compaction is a resume: the summary keeps the task and drops the rules. Re-read `SKILL.md` and the
+reference for the phase the files show, then `.agents/designs/STATE.md`, the feature's `request.md` and
+its `plan.md`, and
+reconcile them against the working tree and git: the code is fact; a note written before a crash is
+intent. After a
+compaction in the middle of a run, continue when the files and the code agree, and stop only on a
+conflict. In a new session, propose the next step before writing code.
+
+Where the files put you - the first row that holds; the lines are in `plan.md`, or in `request.md`
+when there is no plan:
+
+| The files show | Next |
+| --- | --- |
+| `plan.md` whose `**Approved**:` line holds no date and quote yet | the plan: open questions are still the user's - present it and stop |
+| `**Review:**` not yet `sent at <hash>` | Build: the first slice not on the `**Slices done:**` line; read the changes in the tree before building on them, because some may belong to someone else |
+| `**Review:** sent at <hash>` and no `review.md` | wait for the reviewer; send it again only when it cannot return - a new session - and say so on the line |
+| `review.md` and no `**Fix pass:** done` line | the fix pass |
+| `**Fix pass:** done` | the report |

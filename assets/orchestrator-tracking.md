@@ -32,7 +32,7 @@ Before building, validate any consequential premise whose failure would invalida
 
 For behavior changes with applicable runnable deterministic tests and a clear expected outcome, use test-first by default: observe RED before implementation, GREEN after minimum implementation, relevant alternate cases, then REFACTOR with focused checks still passing. Test or framework presence alone does not establish applicability. For passive documentation, non-testable changes, an unavailable runner, or no meaningful RED, state why and run proportionate ordinary functional or structural verification; never invent RED/GREEN or skip checks. No TUI toggle or per-task chat choice activates this policy. Forward this policy, the applicable exact runner and commands (when available), and any exception rationale on every implementation delegation; refresh on resume. Record observed evidence or the reason for fallback in the feature document.
 
-Run applicable functional checks per task; a TODO checkbox never triggers a review or verifier run. Code review (`requesting-code-review`) runs only on explicit request or at the final checkpoint, never per task update. Checklists grant no approval and never skip an existing delivery gate.
+Run applicable functional checks per task; a TODO checkbox never triggers a review or verifier run. Code review (`requesting-code-review`) runs only on explicit request, never per task update. Checklists grant no approval and never skip an existing delivery gate.
 
 #### Signaling the ODD phase to the Gentle prompt
 

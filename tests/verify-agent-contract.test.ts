@@ -60,12 +60,12 @@ test("T11.5: verify distinguishes unit exclusions from unmet spec items", () => 
 		"met, unmet, not implemented, or out of scope",
 		"assess only its requirements and affected interactions",
 		"unrelated future work must not block that unit",
-		"the parent resolves every in-scope unmet item before closing, with one correction batch and one recheck limited to the reported blockers",
+		"the parent answers every in-scope unmet item in one fix pass, with no second review unless the user asks",
 	], "verdict item");
 	containsAll(verify, [
 		"return a verdict per project acceptance ID with evidence",
 		"Project workflow, criteria and delivery gates are authoritative",
-		"When the builtin feature contract is selected, read all of its `plan.md`/`checks.md` or feature document, including verbatim entries in `## Log`, and use `S#`/`C#` IDs",
+		"When the builtin feature contract is selected, read all of its `request.md`/`plan.md` or feature document, including verbatim entries in `## Log`, and use its criterion numbers or `S#` IDs",
 	], "project verdict and builtin fallback");
 });
 

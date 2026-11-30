@@ -51,8 +51,8 @@ function closeStep(persona: (typeof personas)[number]): string {
 }
 
 test("T23(a): a partial or blocked writer gets the one correction, then Needs your decision, never more verify", () => {
-	containsAll(lineStarting(verification, "5. **One correction**"), [
-		"A `partial` or `blocked` writer report gets only this correction, never an extra verify run beyond the risk tier's verifier",
+	containsAll(lineStarting(verification, "5. **One fix pass**"), [
+		"A `partial` or `blocked` writer report gets one correction, never an extra verify run",
 		"partial, blocked, unavailable, or exhausted proof left after it becomes that one **Needs your decision**",
 	], "verification correction bound");
 	for (const persona of personas) {
@@ -113,9 +113,9 @@ test("S4-S5: the worker returns remaining work and diagnosed loop cause after it
 	], "parent continuation reference");
 });
 
-test("T23(f): the verify agent allows a second correction only for the same blocker still failing", () => {
+test("T23(f): the verify agent leaves one fix pass and no second review unless the user asks", () => {
 	containsAll(lineStarting(verify, "5. **Every item.**"), [
-		"one correction batch and one recheck limited to the reported blockers",
-		"a second correction only when the recheck shows the same blocker still failing, never for a new finding",
+		"one fix pass, with no second review unless the user asks",
+		"never start a new full sweep",
 	], "verify item 5");
 });

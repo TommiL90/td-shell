@@ -1676,7 +1676,7 @@ test("gentle-ai-worker packages the exact scoped writer contract", () => {
 
 	const testDiscipline = readMarkdownSection(source, "Test discipline");
 	assert.match(testDiscipline, /Apply the project test policy, filling undefined aspects with the builtin test-first policy for behavior changes with applicable runnable deterministic tests and a clear expected outcome on the project's acceptance criteria/);
-	assert.match(testDiscipline, /`checks\.md` `C#` items in the fallback/);
+	assert.match(testDiscipline, /the criteria in `request\.md` or `plan\.md` in the fallback/);
 	assert.match(testDiscipline, /Test presence alone does not establish applicability; no TUI toggle or per-task chat choice is needed/);
 	assert.match(testDiscipline, /RED[\s\S]*GREEN[\s\S]*PRESERVE[\s\S]*REFACTOR/);
 	assert.match(testDiscipline, /no meaningful RED[\s\S]*proportionate ordinary functional or structural verification/);
@@ -1994,7 +1994,7 @@ test("consensus skill contract has metadata version 1.0", () => {
 test("technical reference documents Tomidev code review, consensus and independent verification", () => {
 	for (const path of ["README.md", "docs/readme-reference.md"]) {
 		const reference = readFileSync(join(PACKAGE_ROOT, path), "utf8");
-		for (const clause of ["requesting-code-review", "final checkpoint", "review-risk", "review-readability", "review-reliability", "review-resilience", "blind judges", "3 rounds", "Full Lean", "gentle-ai-verify", "INCOMPLETE"]) {
+		for (const clause of ["requesting-code-review", "final checkpoint", "review-risk", "review-readability", "review-reliability", "review-resilience", "blind judges", "3 rounds", "Lean plan", "gentle-ai-verify", "INCOMPLETE"]) {
 			assert.ok(reference.includes(clause), `${path} missing review clause: ${clause}`);
 		}
 		assert.doesNotMatch(reference, /gentle_review|\bRDD\b|Judgment Day/);

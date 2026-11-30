@@ -135,9 +135,9 @@ function toolCallThroughHook(toolName: string, input: Record<string, unknown>, c
 
 test("S6: reference docs distinguish workflow verification from retired admission gates", () => {
 	const docs = readFileSync(new URL("../docs/readme-reference.md", import.meta.url), "utf8");
-	assert.match(docs, /Verifier handoffs identify the actual named risk and C# obligations/);
+	assert.match(docs, /Verifier handoffs identify the Lean level or actual named risk and the acceptance criteria/);
 	assert.match(docs, /not legacy document-path or risk-declaration admission gates/);
-	assert.match(docs, /Full Lean closure requires a fresh independent `gentle-ai-verify` PASS/);
+	assert.match(docs, /Lean closure requires one fresh independent `gentle-ai-verify` review per feature and one fix pass/);
 });
 
 // gentle-shell#2478: the strict placement grammar is unchanged by the diagnostics wording — a declaration after
@@ -166,12 +166,15 @@ test("S2/S3/S4: delegated verification keeps actual risk, independent proof and 
 	assert.match(docs, /does not permit automatic retries, override a denial, bypass consent/);
 });
 
-// User decision 2026-11-27: Checks-only and Full Lean closure require the independent verifier even with
+// User decision 2026-11-30: closure is Lean brief or Lean plan. Checks-only and Full Lean (2026-11-27) stay admitted
+// for projects that still define those lanes. Closure requires the independent verifier even with
 // `Risk: none`, also in projects whose tracking has no feature-document task line.
-test("closure: a Closure line naming Checks-only or Full Lean admits the verifier", (t) => {
+test("closure: a Closure line naming a Lean level or an earlier lane admits the verifier", (t) => {
 	const root = workspace(false);
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	for (const task of [
+		"Verify the feature.\nClosure: Lean brief\nRisk: none",
+		"All slices are done. Closure: Lean plan.",
 		"Verify the feature.\nClosure: Checks-only\nRisk: none",
 		"Verify the feature.\n- Closure: Full Lean (all C# items)",
 		"All tasks are done. Closure: Full Lean.",
@@ -190,11 +193,13 @@ test("closure: other lanes and mentions inside prose stay rejected, and the reje
 		"Verify it.\nClosure: none",
 		"Verify it.\nDo not write Closure: Full Lean here.",
 		"Verify it.\nClosure: Full Leanish",
+		"Verify it.\nClosure: Lean",
+		"Verify it.\nClosure: Lean planned",
 		"Verify the Checks-only lane.",
 	]) {
 		const denied = rejectUnriskedVerifierLaunch({ agent: "gentle-ai-verify", task }, { root, contextUsage: quiet });
 		assert.ok(denied?.block, task);
-		assert.match(denied.reason, /`Closure: Checks-only` or `Closure: Full Lean`/);
+		assert.match(denied.reason, /`Closure: Lean brief` or `Closure: Lean plan`/);
 	}
 });
 

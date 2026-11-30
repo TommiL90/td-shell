@@ -54,7 +54,8 @@ test("rendered orchestrator core and selected declarations fit the byte budget",
 	t.diagnostic(`rendered core ${prompt} B + declarations ${declarationBytes} B = ${total} B`);
 	// Issue #2935 (user decision): 16,600 -> 16,700 B with the canonical core budget raise to 9,350 B,
 	// so the resolved-skill-read exception keeps the full confinement wording.
-	assert.ok(total <= 16700, `rendered core ${prompt} B + declarations ${declarationBytes} B = ${total} B`);
+	// TLC 3.2 task levels (user decision 2026-11-30): 16,700 -> 17,150 B, the same 450 B as the core budget raise.
+	assert.ok(total <= 17150, `rendered core ${prompt} B + declarations ${declarationBytes} B = ${total} B`);
 });
 
 // Pi 1.4 does not export its pure system assembler from the package root.

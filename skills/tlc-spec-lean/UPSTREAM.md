@@ -1,14 +1,14 @@
 # Upstream provenance
 
-Source: https://github.com/tech-leads-club/agent-skills/tree/65ca25bf3e068d37e108e769c481faadcf938c6b/packages/skills-catalog/skills/(development)/tlc-spec-lean/
-Pinned commit: `65ca25bf3e068d37e108e769c481faadcf938c6b`
+Source: https://github.com/tech-leads-club/agent-skills/tree/586a794efa688358e456b942b1849b76672115ae/packages/skills-catalog/skills/(development)/tlc-spec-lean/
+Version 3.2.0, commit `586a794efa688358e456b942b1849b76672115ae`. License: LICENSE.upstream (the skill declares CC-BY-4.0).
 
-2.1 update adapted from upstream `eec04107f480ae47e5edf8f91242172917c3cc93`; local working-tree
-identity and prior authorization take precedence over upstream's commit-only and exact-quote gates.
+Local changes (2026-11-30). On an update, start from upstream and reapply only these:
 
-All upstream skill files were fetched from the recursive tree before adaptation.
-Root license copied as LICENSE.upstream; file-level notices retained.
-
-Adaptations: artifact paths; proportional routing; worktree-state evidence and explicit commit authorization. Repository-specific policy comes from the consuming repository (its `AGENTS.md` and `.agents/skills`), never from this skill. No external runtime or installation is required.
-
-Local fix (2026-11-04): `scripts/mutate.py` excludes `.codegraph` when it copies the tree for mutations; its `daemon.sock` Unix socket made `shutil.copytree` fail and block every mutation run.
+1. Artifacts live in `.agents/designs/` instead of `.specs/` (docs, scripts, selftest).
+2. No automatic staging or commits. The plan's `**Slices done:**` line replaces one commit per slice;
+   the review also covers uncommitted work and excludes changes that belong to others.
+3. Task levels replace upstream's "under roughly three files" rule. They adapt Task Size and high
+   risk from Organic Driven Development. Project levels take precedence.
+4. Parity rules for moves, one review across repositories, reviewer model choice. Project policy comes from the
+   repository, never from this skill.

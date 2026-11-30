@@ -19,7 +19,7 @@ test("delivery skill requires work-unit commit slicing and Conventional Commits"
 
 test("delivery skill defines PR format with Risk, checks and verification", () => {
 	assert.match(skill, /## Risk/);
-	assert.match(skill, /Risk: \[Direct \| Bounded \| Sensitive\]/);
+	assert.match(skill, /Risk: none \| item N \(reason\)/);
 	assert.match(skill, /## Checks & Verification/);
 	assert.match(skill, /## Evidence/);
 });

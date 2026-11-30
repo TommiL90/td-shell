@@ -24,6 +24,25 @@ test("T14 S5/S6/S12: judges review the same project plan before execution even w
 	}
 });
 
+// User decision 2026-11-30: judges depend on how difficult or ambiguous the plan is, up to 3 rounds.
+test("judges run only for a difficult or ambiguous plan, before approval, and stop at consensus", () => {
+	for (const path of ["extensions/gentle-ai.ts", "assets/orchestrator-verification.md", "skills/consensus/SKILL.md", "skills/tomidev/SKILL.md"]) {
+		const text = read(path);
+		assert.match(text, /difficult or ambiguous/, path);
+		assert.match(text, /clear plan(?:,[^.]*)? gets? no(?:ne| judges)|clear plan, Direct and Lean brief get none/, path);
+		assert.match(text, /before the user approves (?:it|them)/, path);
+		assert.doesNotMatch(text, /For substantial planned work/, path);
+	}
+});
+
+test("the core defines the three task levels once and the lazy modules do not restate them", () => {
+	const core = read("assets/orchestrator.md");
+	for (const level of ["**Direct** = small", "**Lean brief** = high risk", "**Lean plan** = large"]) {
+		assert.equal(core.split(level).length - 1, 1, level);
+		assert.ok(!read("assets/orchestrator-verification.md").includes(level), level);
+	}
+});
+
 test("T14 S1/S13: defaults fill gaps, trivial work gets no new plan, no adapter architecture", () => {
 	for (const path of ["assets/orchestrator.md", "skills/tomidev/SKILL.md", "skills/consensus/SKILL.md"]) {
 		const text = read(path);

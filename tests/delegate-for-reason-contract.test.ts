@@ -108,19 +108,19 @@ test("T24/L49: configured per-agent model routing still applies to writers launc
 	);
 });
 
-// Verification: a named high-risk item, or Checks-only / Full Lean closure, adds the independent verifier
-// (user decision 2026-11-27; closure follows tlc-spec-lean).
+// Verification: Lean closure gets one independent review per feature, and a named high-risk item makes the
+// work at least Lean brief (user decision 2026-11-30; closure follows tlc-spec-lean 3.2).
 test("AC4: verification stays risk-gated and the writer reasons never include risk", () => {
 	assert.ok(
 		core.includes(
-			"3. **Verification rule** — a named high-risk item, or Checks-only / Full Lean closure → independent `gentle-ai-verify`; else inline; runtime admission, gates/overengineering: `orchestrator-verification.md`.",
+			"3. **Verification rule** — Lean closure (a named high-risk item is at least Lean brief) → one independent `gentle-ai-verify` per feature, one fix pass; else inline; runtime admission, gates/overengineering: `orchestrator-verification.md`.",
 		),
 		"core Verification rule changed",
 	);
 	assert.ok(
 		delegation.includes(
 			// S9 canon change (gentle-ai 6b9a71ef), extended with lane closure.
-			"3. **Verification rule** (Risk line): only a change whose Risk line names a high-risk item (Task Size), or a Checks-only or Full Lean closure, gets an independent `gentle-ai-verify` run after the change's own checks, as rarely as possible; otherwise whoever made the change runs its focused test and suite inline, small tasks included.",
+			"3. **Verification rule** (Risk line): only a Lean closure (a Risk line naming a high-risk item (Task Size) is at least Lean brief) gets one independent `gentle-ai-verify` run per feature, after its own checks; otherwise whoever made the change runs its focused test and suite inline, small tasks included.",
 		),
 		"lazy Verification rule changed",
 	);
@@ -128,7 +128,7 @@ test("AC4: verification stays risk-gated and the writer reasons never include ri
 		assert.ok(!/high risk|high-risk|verify/i.test(text), `${label} mixes risk or verification into the writer reasons`);
 	}
 	assert.ok(!writer.includes("(1) data or irreversible effects"), "the writer module restates the high-risk list");
-	assert.match(read("assets/orchestrator-verification.md"), /\| Checks-only, `Risk: none` \|[^\n]*independent `gentle-ai-verify` at closure[^\n]*INCOMPLETE/);
+	assert.match(read("assets/orchestrator-verification.md"), /\| Lean brief \([^\n]*one independent `gentle-ai-verify` at closure against `request\.md`/);
 	assert.match(read("assets/orchestrator-memory.md"), /`feature\.md` inside it is the specification subagents read by reference/);
 });
 
@@ -162,11 +162,11 @@ test("AC5/S5: every worker self-reviews against the spec by reference before ret
 	assert.ok(writer.includes("Parallel review protocol") && writer.includes("`orchestrator-verification.md`"), "the writer module must point at the review protocol");
 });
 
-test("AC5/S6/L4: per-worker independent verify fires only on a named high-risk item, never on the summary alone", () => {
-	const item = reviewItem("2. **Independent verify per unit**");
+test("AC5/S6/L4: the independent review fires only at Lean closure, never on the summary alone", () => {
+	const item = reviewItem("2. **One independent review per feature**");
 	for (const clause of [
-		"in parallel when several finish together",
-		"only when that unit carries a named item from the high-risk list in Task Size",
+		"at Lean closure (Task Size levels)",
+		"it never adds a second run",
 		"never inferred from the worker's summary alone",
 	]) {
 		assert.ok(item.includes(clause), `independent verify item is missing: ${clause}`);
@@ -184,12 +184,11 @@ test("AC5/S7: one inline full-suite seam check after parallel units", () => {
 
 // T12 (S4, S6; L24): in the bench verify ran once per worker cycle instead of
 // once per unit, and a parent scoped it to "T1 only".
-test("T12/S6: one independent verify per delegated unit after its self-review, never per worker cycle", () => {
-	const item = reviewItem("2. **Independent verify per unit**");
+test("T12/S6: one independent review per feature after the last self-review, never per unit or worker cycle", () => {
+	const item = reviewItem("2. **One independent review per feature**");
 	for (const clause of [
-		"once, after its final self-review",
-		"never per worker cycle or retry",
-		"its Risk line",
+		"after the last unit's final self-review and the seam check",
+		"never per unit, worker cycle or retry",
 		"high-risk list in Task Size",
 	]) {
 		assert.ok(item.includes(clause), `independent verify timing is missing: ${clause}`);
@@ -202,12 +201,11 @@ test("T12/S6: one independent verify per delegated unit after its self-review, n
 // T15 (S6, L38): after3 B x4 paid two same-model verifies with 0 defects.
 // Verification by named risk (user decision: the verifier follows the change's
 // risk, never the model that wrote it) dropped the smaller-model exception.
-test("T15/S6: inline code over several deliveries gets one verify at the feature's end, whatever model wrote it", () => {
-	const item = reviewItem("2. **Independent verify per unit**");
+test("T15/S6: several deliveries of one feature share its one review, whatever model wrote them", () => {
+	const item = reviewItem("2. **One independent review per feature**");
 	for (const clause of [
-		"Inline code over several deliveries of one feature",
-		"one verify at the feature's end",
-		"only when that unit carries a named item from the high-risk list in Task Size",
+		"Several deliveries of one feature share it",
+		"makes the feature at least Lean brief",
 	]) {
 		assert.ok(item.includes(clause), `independent verify exception is missing: ${clause}`);
 	}
@@ -218,14 +216,15 @@ test("T11/S4: the parent hands verify the whole spec, authorizes its probes and 
 	const item = reviewItem("4. **Verify handoff**");
 	for (const clause of [
 		"the whole feature document",
-		"the assigned unit and its linked `S#` plus affected interactions",
+		"the request verbatim",
+		"paths that are not part of the work",
+		"It covers every criterion plus affected interactions",
 		"final feature verification covers every `S#`",
 		"the baseline commit",
 		"probes on isolated state",
 		"typecheck",
 		"`gentle-ai-verify` holds the checklist",
-		"every in-scope unmet item before closing the unit",
-		"the writer commits its probes as regression tests",
+		"The writer adds its useful probes as regression tests in the fix pass",
 	]) {
 		assert.ok(item.includes(clause), `verify handoff item is missing: ${clause}`);
 	}
@@ -241,9 +240,10 @@ test("AC4/S4: the normative verification rule text is unchanged by the review pr
 	const normative = sectionFrom(verification, "## Verification rule (normative)");
 	// Re-pinned on purpose: the runtime admission now also accepts a `Risk: item N` sentence (verifier-admission.ts).
 	// Re-pinned on purpose: Checks-only closure now requires the independent verifier (user decision 2026-11-27), and admission accepts a `Closure:` line.
+	// Re-pinned on purpose: one review per feature at Lean closure and one fix pass (user decision 2026-11-30).
 	assert.equal(
 		createHash("sha256").update(normative).digest("hex"),
-		"fed2bec2ea2734167a0b29fb9af3c9123d79f3af604910edd86d34c4da797f09",
+		"85d1a30956af2fe7b5700cc259a14d63ef49cc2aedc365f19a9f6deb58fac506",
 		"the normative Verification rule section changed",
 	);
 	assert.ok(verification.includes("or a delegated writer returns"), "the module must still load when a delegated writer returns");

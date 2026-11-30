@@ -69,12 +69,11 @@ test("review-refuter is a packaged read-only agent that only judges supplied fin
 	assert.ok(read("scripts/verify-package-files.mjs").includes("assets/agents/review-refuter.md"));
 });
 
-test("the orchestrator defines the final checkpoint, offers review on a named risk, and routes severe findings to the refuter", () => {
+test("the one Lean review is the final checkpoint, lenses run only on request, and severe findings go to the refuter", () => {
 	const policy = read("assets/orchestrator-verification.md");
-	assert.ok(policy.includes("only on explicit request or at the final checkpoint"));
-	assert.ok(policy.includes("The final checkpoint is the closure of Full Lean work"));
-	assert.ok(policy.includes("offer the review in one line"));
-	assert.ok(policy.includes("runs only when the user accepts"));
+	assert.ok(policy.includes("runs only on explicit request"));
+	assert.ok(policy.includes("The one Lean review is the final checkpoint"));
+	assert.ok(policy.includes("never add or offer lenses at closure"));
 	assert.ok(policy.includes("`review-refuter`"));
 	assert.ok(policy.includes("never rejects a Critical or Important finding alone"));
 });

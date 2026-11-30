@@ -104,7 +104,7 @@ test("assumption challenge and task checks do not activate or duplicate code rev
 		"high-consequence unproven premise",
 		"Deterministic failures need fixes",
 		"Run applicable functional checks per task; a TODO checkbox never triggers a review or verifier run.",
-		"Code review (`requesting-code-review`) runs only on explicit request or at the final checkpoint",
+		"Code review (`requesting-code-review`) runs only on explicit request, never per task update",
 		"Checklists grant no approval and never skip an existing delivery gate.",
 	]);
 });
@@ -140,7 +140,7 @@ test("user documentation shows recovery and independent verification without cla
 		"## Organic Driven Development",
 		"```mermaid",
 		"Full feature memory and actual task file",
-		"Independent verification by lane and named risk",
+		"One independent review and one fix pass",
 		"advisory",
 		"Static prompt tests",
 		"autonomous",
@@ -206,22 +206,22 @@ test("feature document is the verbatim specification subagents read by reference
 		"never translate, condense, or paraphrase the user's requirements",
 		"Reproduce a user-reported failure",
 	]);
-	containsAll(read("assets/agents/gentle-ai-worker.md"), [".agents/designs/features/", "plan.md", "checks.md", "which check items the change covers"]);
+	containsAll(read("assets/agents/gentle-ai-worker.md"), [".agents/designs/features/", "request.md", "plan.md", "which check items the change covers"]);
 	containsAll(read("assets/agents/gentle-ai-verify.md"), [
 		"execute only exact test, build, lint, or spec example commands explicitly authorized by the parent",
 		"project-owned artifacts in their existing formats and paths",
 		"return a verdict per project acceptance ID with evidence",
 		"Project workflow, criteria and delivery gates are authoritative",
 		"do not require builtin lanes, duplicate plans/checks or Engram tracking",
-		"When the builtin feature contract is selected, read all of its `plan.md`/`checks.md` or feature document, including verbatim entries in `## Log`, and use `S#`/`C#` IDs",
+		"When the builtin feature contract is selected, read all of its `request.md`/`plan.md` or feature document, including verbatim entries in `## Log`, and use its criterion numbers or `S#` IDs",
 		"compare the exact output and error text",
 		"isolated state",
 	]);
 	containsAll(read("assets/agents/gentle-ai-explore.md"), [
 		"project-owned artifacts in their existing formats and paths",
 		"Use the project's acceptance IDs and workflow",
-		"do not require builtin lanes, `plan.md`, `checks.md`, or Engram tracking",
-		"When the builtin feature contract is selected or the project leaves artifact conventions undefined, read the supplied `.agents/designs/features/<feature>/` artifacts (`plan.md`, `checks.md`) for requirements and context",
+		"do not require builtin levels, `request.md`, `plan.md`, or Engram tracking",
+		"When the builtin feature contract is selected or the project leaves artifact conventions undefined, read the supplied `.agents/designs/features/<feature>/` artifacts (`request.md`, `plan.md`) for requirements and context",
 	]);
 });
 

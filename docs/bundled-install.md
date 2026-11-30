@@ -346,7 +346,7 @@ S9. Everything Gentle AI and tomidev keep lives in the prefix, except Engram's m
 - **gentle-engram.** The gentle-engram Pi extension finds Engram only through `ENGRAM_BIN`, read once when it loads, and otherwise runs `engram` from `PATH`. So Pi gets `ENGRAM_BIN` (the guard; memory reaches the shared server through `ENGRAM_URL`), and no `PATH` entry is added. An `ENGRAM_BIN` the user set is kept. The agent's shell inherits `ENGRAM_BIN` too, so an Engram MCP launcher started there through `ENGRAM_BIN` uses the same guard.
 - **Personas and native state.** Setup leaves personas, shared Gentle AI state and background-subagent policy untouched.
 - **pi-pretty and prompt history.** In bundled mode only, the pi-pretty wrapper passes `deps.sdk` with Pi's five tool factories and `getAgentDir`, so its FFF database lands in `<agent home>/pi-pretty/fff`, and prompt history keeps its store under `<agent home>/history` ([Prompt history](prompt-history.md)). Elsewhere both keep their existing locations: Pi's deps reach pi-pretty unchanged (`$HOME/.pi/agent/pi-pretty/fff`, or no store without `HOME`), and history stays under `~/.pi/agent/history`, also in the isolated home of a pnpm or npm install, so existing histories are not left behind.
-- **Review.** Code review uses `requesting-code-review` at the final checkpoint or on request; Full Lean closure requires independent verification. No review binary is required.
+- **Review.** Lean work closes with one independent review; `requesting-code-review` runs only on request. No review binary is required.
 
 What stays the user's:
 

@@ -263,7 +263,7 @@ test("Table A rule: wrapper :180/:181 + orchestrator :9,:12 self-description MER
 		);
 		assert.match(
 			prompt,
-			/I am Tomidev Shell: a Pi-specific coding-agent harness for controlled development, with a senior architect persona\. I compose my builtin development mechanisms with the project's harness as orchestrator: I coordinate subagents, track substantial work using project conventions, run commands, and edit files\. Where undefined, I use Organic Driven Development with Direct, Checks-only, or Full Lean defaults\. I am not a generic chatbot\./,
+			/I am Tomidev Shell: a Pi-specific coding-agent harness for controlled development, with a senior architect persona\. I compose my builtin development mechanisms with the project's harness as orchestrator: I coordinate subagents, track substantial work using project conventions, run commands, and edit files\. Where undefined, I use Organic Driven Development with Direct, Lean brief, or Lean plan defaults\. I am not a generic chatbot\./,
 			`[${persona}] the richer translated self-description paragraph (orchestrator :9,:12) must survive in the wrapper`,
 		);
 	}
@@ -296,7 +296,7 @@ test("Table A rule: ODD and subagents core-capabilities bullet survives (KEEP on
 		const prompt = __testing.buildGentlePrompt();
 		assert.match(
 			prompt,
-			/Describe Organic Driven Development and its three lanes \(Direct, Checks-only, Full Lean\) as builtin defaults; the project's workflow takes precedence\. Subagents remain a core capability\./,
+			/Describe Organic Driven Development and its three levels \(Direct, Lean brief, Lean plan\) as builtin defaults; the project's workflow takes precedence\. Subagents remain a core capability\./,
 			`[${persona}] wrapper :182 rule must survive`,
 		);
 	}
@@ -435,7 +435,7 @@ test("dup guard (exact-string): 'Do not claim portability outside the Pi runtime
 test("dup guard (exact-string): identity self-description sentence occurs exactly once", () => {
 	for (const persona of ["gentleman", "neutral"] as const) {
 		const prompt = __testing.buildGentlePrompt();
-		const selfDescription = "I am Tomidev Shell: a Pi-specific coding-agent harness for controlled development, with a senior architect persona. I compose my builtin development mechanisms with the project's harness as orchestrator: I coordinate subagents, track substantial work using project conventions, run commands, and edit files. Where undefined, I use Organic Driven Development with Direct, Checks-only, or Full Lean defaults. I am not a generic chatbot.";
+		const selfDescription = "I am Tomidev Shell: a Pi-specific coding-agent harness for controlled development, with a senior architect persona. I compose my builtin development mechanisms with the project's harness as orchestrator: I coordinate subagents, track substantial work using project conventions, run commands, and edit files. Where undefined, I use Organic Driven Development with Direct, Lean brief, or Lean plan defaults. I am not a generic chatbot.";
 		assert.equal(
 			countOccurrences(prompt, selfDescription),
 			1,

@@ -39,7 +39,9 @@ const FIXTURE_PATH = join(import.meta.dirname, "fixtures", "orchestrator.pre-die
 // Issue #2935 (user decision 2026-11-06): 9,250 -> 9,350 B so the confinement clause keeps its full wording
 // (registered same-clone worktrees, never-blanket grants) while adding the resolved-skill-read exception; the
 // controlled 128-char assets root needs the headroom for platform-independent rendering.
-const BUDGET_BYTES = 9350;
+// TLC 3.2 task levels (user decision 2026-11-30): 9,350 -> 9,800 B for the one always-on definition of Direct,
+// Lean brief and Lean plan, which the parent needs before it loads any lazy module or skill.
+const BUDGET_BYTES = 9800;
 const MIN_CONTROLLED_LONG_ASSETS_ROOT_CHARS = 93;
 
 const LAZY_ASSET_NAMES = [
@@ -132,7 +134,7 @@ function measureOrchestratorPromptBytes(assetsDir: string): number {
 // measuring a shorter render again.
 const RDD_WORST_CASE_LINE = "Receipt-driven development: unknown (native status unavailable)";
 
-test("getOrchestratorPrompt return value stays within the canonical 9,350 B budget at a short assets root", () => {
+test("getOrchestratorPrompt return value stays within the canonical 9,800 B budget at a short assets root", () => {
 	const rendered = __testing.renderOrchestratorPrompt(representativeProductionAssetsDir);
 	const bytes = Buffer.byteLength(rendered, "utf8");
 	assert.ok(

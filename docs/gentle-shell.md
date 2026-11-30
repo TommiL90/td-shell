@@ -2,7 +2,7 @@
 
 Tomidev Shell is the `tomidev` coding-agent workspace built for Pi, not a theme. The `tomidev` package integrates the shell bar, workspace changes, provider usage where Pi exposes it, and native agent orchestration views into a Pi session. Start with the [README](../README.md#features) for the product overview.
 
-For development, use [ODD and feature recovery](readme-reference.md#organic-driven-development). Runnable deterministic behavior uses test-first; code review uses `requesting-code-review` at the final checkpoint or on request, with independent verification by lane and risk.
+For development, use [ODD and feature recovery](readme-reference.md#organic-driven-development). Runnable deterministic behavior uses test-first; Lean work closes with one independent review, and `requesting-code-review` runs only on request.
 
 Source map: [shell extension](../extensions/gentle-shell.ts), [shell bar](../lib/shell-bar.ts), [changes model](../lib/shell-changes.ts), [changes view](../lib/shell-changes-view.ts), [usage model](../lib/shell-usage.ts), [usage view](../lib/shell-usage-view.ts), [agents extension](../extensions/gentle-agents.ts), and [agent runner](../lib/agents-runner.ts).
 

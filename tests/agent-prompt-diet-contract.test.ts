@@ -36,7 +36,7 @@ test("S4 continuations: a resumed child skips only material it already read and 
 	for (const [name, body] of Object.entries(agents)) containsAll(body, [continuation], `gentle-ai-${name}`);
 	// Tomidev words the first-launch reads around the project's own artifacts instead of a fixed ODD document.
 	containsAll(agents.worker, ["Read every exact path under `## Skills to load before work`", "Read the parent's supplied project-owned artifacts in their existing formats before edits"], "worker first launch");
-	containsAll(agents.verify, ["read all of its `plan.md`/`checks.md` or feature document, including verbatim entries in `## Log`", "read anything you have not read yet as usual, including new `## Log` entries."], "verify first launch and new Log entries");
+	containsAll(agents.verify, ["read all of its `request.md`/`plan.md` or feature document, including verbatim entries in `## Log`", "read anything you have not read yet as usual, including new `## Log` entries."], "verify first launch and new Log entries");
 	containsAll(agents.explore, ["Read the parent's supplied project-owned artifacts in their existing formats and paths for requirements and context"], "explore first launch");
 });
 

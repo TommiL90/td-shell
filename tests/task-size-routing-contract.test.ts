@@ -100,8 +100,8 @@ test("AC4: each mechanism turns on only by its own trigger and size is re-evalua
 		"6. **Incident rule**",
 		"7. **Context backstop**",
 		"open product or design decision",
-		// Verification: a named high-risk item, or lane closure (user decision 2026-11-27).
-		"a named high-risk item, or Checks-only / Full Lean closure",
+		// Verification: one review at Lean closure (user decision 2026-11-30).
+		"Lean closure (a named high-risk item is at least Lean brief) → one independent `gentle-ai-verify` per feature, one fix pass",
 		"never by file count",
 		// gentle-shell#1731: the writer fires on reasons, not on size alone.
 		"never by file count or a large task alone",
@@ -287,10 +287,10 @@ test("T4: tracking updates edit in place and mirror without re-emitting the docu
 test("T6: each delegation module carries its own clauses and names the modules it depends on", () => {
 	const placement: Record<string, readonly string[]> = {
 		"orchestrator-tracking.md": ["#### Authorization and progress", "## Delivery", "Commit only when asked, usually after code review"],
-		// Verification follows the lane and the named high-risk item; judges and review
+		// Verification follows the level; judges and review
 		// lenses are separate sections, and the parallel protocol keeps its own.
 		"orchestrator-verification.md": [
-			"| Lane and risk | Verification after the writer returns |",
+			"| Level and risk | Verification after the writer returns |",
 			"## Judges and consensus loop",
 			"## Review lenses",
 			"## Parallel review protocol (gentle-shell#1731)",

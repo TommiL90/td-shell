@@ -4,7 +4,7 @@ import { contextBackstopReached, type MeasuredContext } from "./context-backstop
 // odd/tasks/verifier-admission.md: the Verification rule reserves the independent verifier for a change that names a
 // Task Size high-risk item, yet a bench run still launched it on a small, not high-risk task. In the primary session a
 // verifier launch is admitted only when its task or context declares a named high-risk item, carries a task of an
-// existing feature document (the same lines writer admission accepts), declares a Checks-only or Full Lean closure, or the
+// existing feature document (the same lines writer admission accepts), declares a Lean closure, or the
 // parent's measured context reaches the context backstop. The agent catalog has no generic verifier alias, so only
 // `gentle-ai-verify` is gated.
 export const VERIFIER_NAMES = ["gentle-ai-verify"];
@@ -13,11 +13,12 @@ export const VERIFIER_NAMES = ["gentle-ai-verify"];
 // item 3 (reason)` or `... on top of ebf3f35. Risk: item 1 (migration)`. `Risk: none` and a mention inside a
 // sentence ("Do not write Risk: item 3") do not start one. The capture is the first named item.
 const HIGH_RISK_ITEM_LINE = /(?:^[ \t]*(?:[-*+][ \t]+)?|[.!?][ \t]+)Risk:[ \t]*item[ \t]+([1-6])(?!\d)/m;
-// A lane closure declared with the same placement rule, for example `Closure: Full Lean`. Those lanes require the
+// A Lean closure declared with the same placement rule, for example `Closure: Lean plan`. `Checks-only` and
+// `Full Lean` stay accepted for projects that still define those lanes. All of them require the
 // independent verifier before closing even with `Risk: none`.
-const LANE_CLOSURE_LINE = /(?:^[ \t]*(?:[-*+][ \t]+)?|[.!?][ \t]+)Closure:[ \t]*(?:Checks-only|Full Lean)(?![\w-])/m;
+const LANE_CLOSURE_LINE = /(?:^[ \t]*(?:[-*+][ \t]+)?|[.!?][ \t]+)Closure:[ \t]*(?:Lean brief|Lean plan|Checks-only|Full Lean)(?![\w-])/m;
 export const VERIFIER_RISK_REJECTION =
-	"An independent verifier runs only for a change that declares a named high-risk item (`Risk: item N` from the Task Size list in the task) or for a lane closure (`Closure: Checks-only` or `Closure: Full Lean` in the task, same placement). A supported `Risk: item N` declaration starts a line (optionally after a list marker like `- `) or a sentence (after `.`, `!` or `?` and a space), for example `Risk: item 2 (authorization tokens)`; a declaration after another separator such as `; ` or `,` is not recognized. A real lane closure that omitted its line is resent with it. No supported `Risk: item N` declaration was recognized in the launch `task` or `context`: for any other launch, run its focused test and suite inline yourself now; do not retry the launch, and never add a Risk line or create a feature document only to get a verifier admitted; declare a closure only for a feature actually closing in that lane.";
+	"An independent verifier runs only for a change that declares a named high-risk item (`Risk: item N` from the Task Size list in the task) or for a Lean closure (`Closure: Lean brief` or `Closure: Lean plan` in the task, same placement). A supported `Risk: item N` declaration starts a line (optionally after a list marker like `- `) or a sentence (after `.`, `!` or `?` and a space), for example `Risk: item 2 (authorization tokens)`; a declaration after another separator such as `; ` or `,` is not recognized. A real Lean closure that omitted its line is resent with it. No supported `Risk: item N` declaration was recognized in the launch `task` or `context`: for any other launch, run its focused test and suite inline yourself now; do not retry the launch, and never add a Risk line or create a feature document only to get a verifier admitted; declare a closure only for a feature actually closing at that level.";
 
 // The first high-risk item a text declares with the admission grammar, or undefined when it declares none.
 export function declaredHighRiskItem(text: string): number | undefined {

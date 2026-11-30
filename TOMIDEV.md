@@ -252,3 +252,17 @@ tour-operation references, not product knowledge; consolidate reusable explanati
 docs rather than introducing a new knowledge system or injecting all docs into every prompt.
 User: "quitala"; clarification: "pero manten el contexto para que sepas como funciona algo de tomidev si me olvido".
 No commits requested.
+
+## TLC 3.2 and task levels (decided 2026-11-30)
+
+Supersedes the lane, checks/proofs/mutations, Full Lean closure and judge rules above.
+
+- `tlc-spec-lean` follows upstream 3.2.0, without automatic commits (see its `UPSTREAM.md`).
+- Levels are Direct, Lean brief and Lean plan. They depend on what is undecided, risk and whether the
+  request plus `git diff` is enough to finish, never on counts. Project levels take precedence.
+- Lean work gets one independent review per feature and one fix pass. Review lenses, extra reviewers and
+  a second review run only when the user asks.
+- Judges review a Lean plan only when it is difficult or ambiguous, before the user approves it, and stop
+  at consensus. User: "mantener hasta 3 rondas pero depennde de la dificultad y/o ambiguedad de la tarea".
+- Verifier admission still accepts `Closure: Checks-only` and `Closure: Full Lean`, for projects that
+  still define those lanes.

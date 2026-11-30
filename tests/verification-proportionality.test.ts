@@ -41,6 +41,6 @@ test("overengineering warnings visibly simplify the plan without weakening safeg
 
 test("existing verification isolation and bounded correction remain required", () => {
   assert.ok(verify.includes("run it only against isolated state"));
-  assert.ok(verify.includes("one correction batch and one recheck limited to the reported blockers"));
+  assert.ok(verify.includes("one fix pass, with no second review unless the user asks"));
   assert.ok(policy.includes("Advisories never start a correction"));
 });

@@ -13,6 +13,7 @@ Own defects, regressions, security risks, maintainability issues, and unnecessar
 
 ## Review Responsibility and Scope
 
+- Run only when the user asks. Lean work already closes with its one review (`tlc-spec-lean`); never add this one to it automatically.
 - Review the actual diff against the base/target branch (committed, staged, and working tree changes).
 - Reviewers are strictly read-only: inspect, evaluate, and report. Never edit code, stage files, or run commits.
 - Base review on approved requirements/plan/checks, changed files, and existing verification evidence.

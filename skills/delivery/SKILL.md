@@ -1,6 +1,6 @@
 ---
 name: delivery
-description: Prepare clean, reviewable commits and pull requests. Merges work-unit commit slicing, Conventional Commits, PR descriptions with Risk and C# coverage, and pragmatic split recommendations.
+description: Prepare clean, reviewable commits and pull requests. Merges work-unit commit slicing, Conventional Commits, PR descriptions with Risk and acceptance-criteria coverage, and pragmatic split recommendations.
 license: Apache-2.0
 metadata:
   author: tomidev
@@ -32,11 +32,11 @@ Structure the PR body to maximize reviewer empathy and progressive disclosure:
 <One paragraph: what was done, why it was done, and what outcome it delivers.>
 
 ## Risk
-Risk: [Direct | Bounded | Sensitive] — <Brief rationale>
+Risk: none | item N (reason)
 
 ## Checks & Verification
-- `C1`: <Obligation> — Verified via <test/proof selector>
-- `C2`: <Obligation> — Verified via <test/proof selector>
+- Criterion 1: <Obligation> — Verified via <test/proof selector>
+- Criterion 2: <Obligation> — Verified via <test/proof selector>
 
 ## Evidence
 - Command: `<command>`

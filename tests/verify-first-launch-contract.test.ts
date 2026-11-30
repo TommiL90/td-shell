@@ -99,11 +99,11 @@ test("S4: successful setup retains independent probes, isolation, consent and fi
 		"independent probes required by the risk tier",
 		"never `git worktree`, `git stash`, or a symlink into the workspace",
 		"No network, no installs, no writes outside the scratch directory",
-		"one correction batch and one recheck limited to the reported blockers",
+		"one fix pass, with no second review unless the user asks",
 	], "verification safeguards");
 	containsAll(verification, [
-		"one independent `gentle-ai-verify` run",
-		"one correction batch that fixes every reported blocker",
+		"The independent verifier runs once per feature, at Lean closure",
+		"review blockers get one correction batch",
 	], "parent safeguards");
 	assert.ok(read("docs/delegated-verification.md").includes("does not permit automatic retries, override a denial, bypass consent"));
 });
@@ -228,16 +228,13 @@ test("T21: verify grades severity by provenance and realistic inputs", () => {
 // T22 (L45): R-xh x4 ran about six verify/fix/recheck rounds on one delivery
 // (each recheck found something new) and hit the 60 min timeout; the only rule
 // was "resolve every unmet item before closing". Corrections are bounded.
-test("T22: verify blockers get one correction batch and one scoped recheck", () => {
+test("T22: review blockers get one fix pass and no automatic second review", () => {
 	containsAll(verification, [
-		"5. **One correction**",
-		"one correction batch that fixes every reported blocker",
-		"one re-verify limited to those blockers",
-		"never a new full sweep",
-		"Blockers still open after that stop as one **Needs your decision**",
+		"5. **One fix pass**",
+		"review blockers get one correction batch",
+		"then the affected checks and no second review unless the user asks",
+		"Blockers still open or checks still failing after that stop as one **Needs your decision**",
 		"Advisories never start a correction",
-		"A second correction runs automatically only when the recheck shows the same blocker still failing",
-		"a new finding never earns one",
 	], "verification correction bound");
 	containsAll(verify, [
 		"Keep the scratch path in your commands; never write it, or anything else, to a file outside the scratch",

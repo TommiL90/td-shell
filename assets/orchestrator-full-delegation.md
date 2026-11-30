@@ -12,15 +12,17 @@ Authorize, explore for routing, decide, ask, track, verify, report. Commits are 
 
 ## Project integration
 
-Project workflow and tracking are the authority. Do not create duplicate artifacts or force Engram alongside project tracking. These sizing/lane rules are fallback defaults for undefined aspects. Use the same project plan for proportional builtin judges before execution; explicit incompatible rules require reconciliation, not a second workflow. Trivial work needs no new plan. Full delegation changes who writes, not the project's formats, acceptance or delivery gates; all runtime safety still applies.
+Project workflow and tracking are the authority. Do not create duplicate artifacts or force Engram alongside project tracking. These sizing/lane rules are fallback defaults for undefined aspects. Builtin judges review that same project plan before execution only when it is difficult or ambiguous; explicit incompatible rules require reconciliation, not a second workflow. Trivial work needs no new plan. Full delegation changes who writes, not the project's formats, acceptance or delivery gates; all runtime safety still applies.
 
 ## Task Size
 
 Task size decides tracking and risk, never who writes. A task is **small** when it is understood, touches no high-risk item below, and passes the resume test: someone could finish it from the original request and `git diff` alone. Small work gets no feature document, mirror, `todo`, or commits unless the user asks. A task is **large** only when the resume test fails; it uses project tracking, or the fallback feature document, available Engram mirror and `todo` when tracking is undefined. No automatic commits.
 
+**Levels** (when the project defines none): **Direct** = small. **Lean brief** = high risk, but understood, settled and resumable. **Lean plan** = large; or, after asking, the design still needs user approval or a hard-to-reverse choice has no agreed shape. Say which and why; both Lean levels follow `tlc-spec-lean`.
+
 {{TOMIDEV_HIGH_RISK_ITEMS}}
 
-**Risk line**: close every change with `Risk: item N (reason)` or `Risk: none` per the list; any item → Verify adds the independent verifier.
+**Risk line**: close every change with `Risk: item N (reason)` or `Risk: none` per the list; any item → at least Lean brief.
 
 ## Delegation Rules
 
@@ -32,7 +34,7 @@ Two or more independent units with disjoint surfaces launch together in one turn
 
 1. **Ask** — open product or design decision → one focused question; stop and wait.
 2. **Explore** — mapping beyond one bounded read batch (3 calls, ~10k tokens) or more than ~5 sequential lookups → one `gentle-ai-explore`, handoff at most ~2k tokens with `path:line` evidence, then one spot check. Reading that prepares a writer belongs in that writer's prompt.
-3. **Verify** — the writer runs the authorized checks and reports `<command>: <observed result>`, observing RED before it writes; you re-run one reported command as a spot check, and add one independent `gentle-ai-verify` only when the Risk line names a high-risk item or at Checks-only / Full Lean closure.
+3. **Verify** — the writer runs the authorized checks and reports `<command>: <observed result>`, observing RED before it writes; you re-run one reported command as a spot check, and add one independent `gentle-ai-verify` per feature, only at Lean closure, then one fix pass.
 4. **Track** — by Task Size above.
 5. **Incident** — diagnose a wrong cwd, worktree, git or tooling incident separately before resuming.
 6. **Context backstop** — when the runtime signals it, delegate the next unit instead of absorbing it.

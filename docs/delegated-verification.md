@@ -4,21 +4,21 @@ The parent follows [orchestrator verification](../assets/orchestrator-verificati
 
 ## Compose with project verification
 
-The project owns workflow/lane names, artifact formats and paths, tracking, acceptance criteria and delivery. Review and verify the same project artifact using its existing identifiers; do not force a duplicate `checks.md`, feature directory or Engram index. Builtin lane rules below fill undefined aspects only. Respect explicit incompatible project rules and clarify unresolved conflicts; runtime safety, confinement and exact Allowed edit surfaces still apply.
+The project owns workflow/lane names, artifact formats and paths, tracking, acceptance criteria and delivery. Review and verify the same project artifact using its existing identifiers; do not force a duplicate `checks.md`, feature directory or Engram index. Builtin level rules below fill undefined aspects only. Respect explicit incompatible project rules and clarify unresolved conflicts; runtime safety, confinement and exact Allowed edit surfaces still apply.
 
-For substantial planned work, builtin blind judges review the same project plan before execution even if the repository does not mention judges. The orchestrator accepts findings into that artifact or rejects with evidence, before delegating implementation. Both judges must report no open severe findings; after at most 3 rounds without consensus, stop and ask the user. Trivial/direct work needs no new plan or judge loop. This complements compatible project review rather than imposing parallel tracking or gates.
+When a Lean plan is difficult or ambiguous, two blind judges review the same project plan before execution and before the user approves it, even if the repository does not define plan judges. A clear plan gets no judges, whatever its size, and neither do Direct or Lean brief. Findings go into that plan, not a second one; the orchestrator accepts them or rejects them with evidence. The loop stops as soon as neither judge has an open severe finding. After 3 rounds without consensus, it stops and asks the user. Explicit incompatible project review rules are respected.
 
-## Verification by lane and risk (fallback)
+## Verification by level and risk (fallback)
 
 After a writer returns, the parent re-runs one reported command as a spot check.
 
-| Lane and risk | Required evidence |
+| Level and risk | Required evidence |
 | --- | --- |
-| Direct or Checks-only, `Risk: none` | Writer self-verification, applicable C# evidence, and parent spot check |
-| Any lane with a named high-risk item | Self-verification plus independent `gentle-ai-verify` against the obligations |
-| Full Lean | Fresh independent `gentle-ai-verify` PASS on every `checks.md` C# item before closure; otherwise INCOMPLETE |
+| Direct, `Risk: none` | Writer self-verification and parent spot check |
+| Lean brief (a named high-risk item is at least this) | The same, plus one independent `gentle-ai-verify` review at closure against `request.md`, then one fix pass |
+| Lean plan | The same, against `request.md` and the approved `plan.md`. Without the review, the feature is INCOMPLETE |
 
-Size and the writer's model or effort never add a verifier. Functional checks still run. Code review uses `requesting-code-review` at the final checkpoint or on request, with relevant read-only lenses selected by the orchestrator. It never replaces independent verification or authorizes delivery. See [review in Tomidev Shell](readme-reference.md#review-in-tomidev-shell) for lenses and the blind-judge consensus loop.
+Size and the writer's model or effort never add a verifier. Functional checks still run. Code review uses `requesting-code-review` only on request, with relevant read-only lenses selected by the orchestrator. It never replaces the Lean review or authorizes delivery. See [review in Tomidev Shell](readme-reference.md#review-in-tomidev-shell) for lenses and the blind-judge consensus loop.
 
 ## Verifier preparation
 
@@ -42,7 +42,7 @@ This is prompt policy, not a runtime-enforced limit; contract tests establish in
 
 ## Verifier launch context
 
-Name the actual risk and applicable project acceptance criteria in the handoff (`checks.md` C# items only when that format is selected). An explicit `Spec: proposals/cache.rst` can reference the existing project artifact without a builtin filename, directory or T# conversion. The live dispatch paths no longer invoke the legacy document-path/risk admission helpers; do not expand or bypass those retired gates to manufacture admission. Writer Allowed edit surfaces still apply independently: a Spec reference does not grant permission to edit that document. Never invent a risk declaration just to obtain a verifier. Keep required independent proof distinct from the writer's summary and the user's visual approval. Report missing proof, do not substitute another role or silently waive it.
+Name the actual risk and applicable project acceptance criteria in the handoff (in the project's own format). An explicit `Spec: proposals/cache.rst` can reference the existing project artifact without a builtin filename, directory or T# conversion. The live dispatch paths no longer invoke the legacy document-path/risk admission helpers; do not expand or bypass those retired gates to manufacture admission. Writer Allowed edit surfaces still apply independently: a Spec reference does not grant permission to edit that document. Never invent a risk declaration just to obtain a verifier. Keep required independent proof distinct from the writer's summary and the user's visual approval. Report missing proof, do not substitute another role or silently waive it.
 
 ## Background capability admission
 
