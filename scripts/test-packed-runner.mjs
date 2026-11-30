@@ -1199,11 +1199,19 @@ const INERT_DEFAULT_MODEL = {
       contextWindow: 0,
       maxTokens: 0,
     };
+    // A session's own start appends exactly one startup record; with no profile in any layer it is this clear.
+    const startedRuntimes = new WeakSet();
     const assertNeutralInitializedSessionHistory = (runtime, description) => {
       // getEntries excludes the SDK session header; a new session adds neutral initialization metadata after the pre-creation no-restored-history assertion.
       const entries = runtime.session.sessionManager.getEntries();
-      assert.equal(entries.length, 1, description + ": session history after creation must contain only neutral SDK initialization metadata");
-      const [entry] = entries;
+      const started = startedRuntimes.has(runtime);
+      assert.equal(entries.length, started ? 2 : 1, description + ": session history must contain only neutral SDK initialization metadata and, once started, the startup profile record");
+      const [entry, startupRecord] = entries;
+      if (started) {
+        assert.equal(startupRecord.type, "custom", description + ": the startup profile record must be a custom entry");
+        assert.equal(startupRecord.customType, "tomidev.session-profile/v1", description + ": the only custom entry must be the startup profile record");
+        assert.deepEqual(startupRecord.data, { kind: "clear", startup: "none" }, description + ": a session without a profile must record no profile");
+      }
       assert.equal(entry.type, "thinking_level_change", description + ": session history after creation must not contain restored messages, model changes, or custom entries");
       assert.equal(entry.thinkingLevel, "off", description + ": neutral SDK initialization metadata must set thinking level off");
       const context = runtime.session.sessionManager.buildSessionContext();
@@ -1254,6 +1262,7 @@ const INERT_DEFAULT_MODEL = {
   extensionErrorPhase = "startup";
   extensionLifecycleObserved = true;
   await within(runtime.session.bindExtensions({ mode: "json", onError: recordExtensionError }), SDK_LIFECYCLE_WINDOWS_BIND_DEADLINE_MS);
+  startedRuntimes.add(runtime);
   checkpoint("session-bind", "session-bind-extension-errors");
       invocationGuard.assertNotInvoked("session-bind", "session-model-invocation-guard");
   confirmNoExtensionErrors();

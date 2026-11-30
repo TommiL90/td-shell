@@ -15,6 +15,7 @@ import { validateWindowsEntries, windowsShim, windowsNodeFloor, readWindowsPnpmA
 import * as windowsModule from "../scripts/installer-windows.mjs";
 import * as bundled from "../scripts/bundled-install.mjs";
 import { windowsPathRegistry } from "../scripts/bundled-wizard.mjs";
+import { assertNotRealHome } from "./support/isolated-home.ts";
 
 // Real Windows shims, verbatim (CRLF) as their generators write them. npm cmd-shim:
 // github.com/npm/cmd-shim tap-snapshots/test/basic.js.test.cjs, v4.1.0-v8.0.0 ("env
@@ -2178,10 +2179,10 @@ test("native Windows: the main channel extracts its source with System32's tar.e
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "gentle-main-tar-")));
 	try {
 		const commit = "6e7e3a18f794223396527a54c7c36d19c7d236c6";
-		const stage = join(root, "stage"); mkdirSync(join(stage, `gentle-shell-${commit}`), { recursive: true });
-		writeFileSync(join(stage, `gentle-shell-${commit}`, "package.json"), JSON.stringify({ name: "gentle-pi", version: "4.0.0" }));
+		const stage = join(root, "stage"); mkdirSync(join(stage, `td-shell-${commit}`), { recursive: true });
+		writeFileSync(join(stage, `td-shell-${commit}`, "package.json"), JSON.stringify({ name: "tomidev", version: "4.0.0" }));
 		const archive = join(root, "source.tgz");
-		const created = spawnSync(join(process.env.SystemRoot!, "System32", "tar.exe"), ["-czf", archive, "-C", stage, `gentle-shell-${commit}`], { encoding: "utf8", windowsHide: true });
+		const created = spawnSync(join(process.env.SystemRoot!, "System32", "tar.exe"), ["-czf", archive, "-C", stage, `td-shell-${commit}`], { encoding: "utf8", windowsHide: true });
 		assert.equal(created.status, 0, created.stderr);
 		const env = nativePath([gitUsrBin, dirname(process.execPath), join(process.env.SystemRoot!, "System32"), process.env.SystemRoot!]);
 		const host = hostAdapters();
@@ -2194,7 +2195,7 @@ test("native Windows: the main channel extracts its source with System32's tar.e
 			}
 			// pnpm pack is not under test: the extracted, rewritten manifest is enough.
 			const manifest = JSON.parse(readFileSync(join(options.cwd!, "package.json"), "utf8"));
-			writeFileSync(join(argv[argv.indexOf("--pack-destination") + 1], `gentle-pi-${manifest.version}.tgz`), "tgz");
+			writeFileSync(join(argv[argv.indexOf("--pack-destination") + 1], `tomidev-${manifest.version}.tgz`), "tgz");
 			return { code: 0, stdout: "" };
 		};
 		const bytes = readFileSync(archive);
@@ -2202,7 +2203,7 @@ test("native Windows: the main channel extracts its source with System32's tar.e
 		const { packMainShell } = await import("../scripts/main-channel.mjs");
 		const tgz = await packMainShell({ commit, ctx: { env: { TOMIDEV_CONFIG_HOME: join(root, "config") }, home: root }, fetch, run,
 			pnpm: { command: "pnpm", prefix: [] }, fs: await import("node:fs/promises"), platform: "win32" });
-		assert.equal(tgz, join(root, "config", "main", "packages", "gentle-pi-4.0.0-main.6e7e3a18f794.tgz"));
+		assert.equal(tgz, join(root, "config", "main", "packages", "tomidev-4.0.0-main.6e7e3a18f794.tgz"));
 		assert.deepEqual(extracted, [join(process.env.SystemRoot!, "System32", "tar.exe")]);
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -2246,15 +2247,15 @@ test("native Windows: a bundled version installs in place with the real pinned p
 		const { env, layout } = bundledPrefix(root);
 		await bundled.ensureRuntime({ layout, platform: "win32", arch: process.arch, env, adapters: { download: bundledDownload } });
 		const packages = join(layout.root, "packages"); mkdirSync(packages);
-		writeFileSync(join(packages, "gentle-pi.tgz"), tarFixture({
-			"package/package.json": JSON.stringify({ name: "gentle-pi", version: bundledManifest.shell, type: "module", scripts: { postinstall: "node postinstall.mjs" } }),
+		writeFileSync(join(packages, "tomidev.tgz"), tarFixture({
+			"package/package.json": JSON.stringify({ name: "tomidev", version: bundledManifest.shell, type: "module", scripts: { postinstall: "node postinstall.mjs" } }),
 			"package/postinstall.mjs": "import { writeFileSync } from \"node:fs\";\nwriteFileSync(\"postinstall.txt\", process.execPath);\n",
-			"package/bin/gentle-shell.mjs": "console.log(JSON.stringify({ execPath: process.execPath, args: process.argv.slice(2) }));\nprocess.exitCode = Number(process.argv[2]);\n",
+			"package/bin/tomidev.mjs": "console.log(JSON.stringify({ execPath: process.execPath, args: process.argv.slice(2) }));\nprocess.exitCode = Number(process.argv[2]);\n",
 		}));
 		writeFileSync(join(packages, "pi.tgz"), tarFixture({ "package/package.json": JSON.stringify({ name: "@earendil-works/pi-coding-agent", version: bundledManifest.pi }) }));
 		// Both project folders sit two levels under the prefix, so the lockfile's relative file: paths match.
 		const files = { "package.json": JSON.stringify({ name: "tomidev-distribution", version: bundledManifest.shell, private: true,
-			dependencies: { "gentle-pi": "file:../../packages/gentle-pi.tgz", "@earendil-works/pi-coding-agent": "file:../../packages/pi.tgz" } }),
+			dependencies: { "tomidev": "file:../../packages/tomidev.tgz", "@earendil-works/pi-coding-agent": "file:../../packages/pi.tgz" } }),
 			"pnpm-workspace.yaml": bundled.distributionFiles(bundledManifest)["pnpm-workspace.yaml"] };
 		const resolve = join(layout.root, "lockfile", "4.1.0-1.0.2"); mkdirSync(resolve, { recursive: true });
 		for (const [name, text] of Object.entries(files)) writeFileSync(join(resolve, name), text);
@@ -2270,11 +2271,11 @@ test("native Windows: a bundled version installs in place with the real pinned p
 		for (const link of links) assert.ok(insideFolder(version, realpathSync.native(link)), `${link} resolves inside the version folder`);
 		// The build script ran with our Node, first on PATH (long names compared: the temp folder may be 8.3).
 		const ourNode = realpathSync.native(layout.node).toLowerCase();
-		assert.equal(realpathSync.native(readFileSync(join(result.path, "node_modules", "gentle-pi", "postinstall.txt"), "utf8")).toLowerCase(), ourNode);
+		assert.equal(realpathSync.native(readFileSync(join(result.path, "node_modules", "tomidev", "postinstall.txt"), "utf8")).toLowerCase(), ourNode);
 		bundled.activateVersion(layout, result.id);
 		bundled.ensureLauncher(layout);
 		const cmd = join(process.env.SystemRoot!, "System32", "cmd.exe");
-		const run = spawnSync(cmd, ["/d", "/s", "/c", `""${layout.launcher}" 0 "a b""`], { env, encoding: "utf8", timeout: 60000, windowsHide: true, windowsVerbatimArguments: true });
+		const run = spawnSync(cmd, ["/d", "/s", "/c", `""${layout.launcher}" 0 "a b""`], { env: assertNotRealHome(env), encoding: "utf8", timeout: 60000, windowsHide: true, windowsVerbatimArguments: true });
 		assert.equal(run.status, 0, run.stderr);
 		const output = JSON.parse(run.stdout);
 		assert.deepEqual([realpathSync.native(output.execPath).toLowerCase(), output.args], [ourNode, ["0", "a b"]]);
@@ -2326,14 +2327,14 @@ test("native Windows: the bundled .cmd launcher runs from a path holding spaces 
 	const f = nativeFixture();
 	try {
 		const profile = join(f.root, "profile"); mkdirSync(profile);
-		const layout = bundled.prefixLayout({ platform: "win32", env: {}, home: profile, root: join(f.root, "a^b,c (d) !e %f%", "gentle-shell") });
+		const layout = bundled.prefixLayout({ platform: "win32", env: {}, home: profile, root: join(f.root, "a^b,c (d) !e %f%", "tomidev") });
 		for (const folder of [layout.versions, layout.bin, dirname(layout.node)]) mkdirSync(folder, { recursive: true });
 		copyFileSync(process.execPath, layout.node);
 		const run = (_command: string, _args: string[], { cwd }: { cwd: string }) => {
-			const shell = join(cwd, "node_modules", "gentle-pi"); const pi = join(cwd, "node_modules", "@earendil-works", "pi-coding-agent");
+			const shell = join(cwd, "node_modules", "tomidev"); const pi = join(cwd, "node_modules", "@earendil-works", "pi-coding-agent");
 			mkdirSync(join(shell, "bin"), { recursive: true }); mkdirSync(pi, { recursive: true });
-			writeFileSync(join(shell, "package.json"), JSON.stringify({ name: "gentle-pi", version: bundledManifest.shell }));
-			writeFileSync(join(shell, "bin", "gentle-shell.mjs"), "console.log(JSON.stringify(process.argv.slice(2)));\nprocess.exitCode = Number(process.argv[2]);\n");
+			writeFileSync(join(shell, "package.json"), JSON.stringify({ name: "tomidev", version: bundledManifest.shell }));
+			writeFileSync(join(shell, "bin", "tomidev.mjs"), "console.log(JSON.stringify(process.argv.slice(2)));\nprocess.exitCode = Number(process.argv[2]);\n");
 			writeFileSync(join(pi, "package.json"), JSON.stringify({ name: "@earendil-works/pi-coding-agent", version: bundledManifest.pi }));
 			return { status: 0, stdout: "", stderr: "" };
 		};
@@ -2342,7 +2343,7 @@ test("native Windows: the bundled .cmd launcher runs from a path holding spaces 
 		// Run by name through PATH, as a terminal does.
 		const env = nativePath([layout.bin, join(process.env.SystemRoot!, "System32")]);
 		const cmd = join(process.env.SystemRoot!, "System32", "cmd.exe");
-		const launch = () => spawnSync(cmd, ["/d", "/c", "gentle-shell 7 \"x & y\" 100%"], { env, encoding: "utf8", timeout: 60000, windowsHide: true, windowsVerbatimArguments: true });
+		const launch = () => spawnSync(cmd, ["/d", "/c", "tomidev 7 \"x & y\" 100%"], { env, encoding: "utf8", timeout: 60000, windowsHide: true, windowsVerbatimArguments: true });
 		const missing = "tomidev: no active Tomidev Shell version; run the Tomidev Shell installer again.";
 		const none = launch();
 		assert.deepEqual([none.status, none.stderr.trim(), none.stdout], [1, missing, ""]);
@@ -2361,7 +2362,7 @@ test("native Windows: the bundled prefix claim creates, adopts an empty folder, 
 		const local = join(f.root, "local"); const profile = join(f.root, "profile"); mkdirSync(local); mkdirSync(profile);
 		const env = withoutPnpmHome(process.env, { LOCALAPPDATA: local, USERPROFILE: profile });
 		const layout = bundled.claimPrefix({ platform: "win32", env, home: profile });
-		assert.equal(layout.root, join(local, "gentle-shell"));
+		assert.equal(layout.root, join(local, "tomidev"));
 		verifyWindowsStorage(layout.root, env);
 		assert.equal(readFileSync(join(layout.root, ".tomidev-bundle"), "utf8"), "tomidev bundled install");
 		for (const folder of [layout.runtime, layout.store, layout.versions, layout.bin, layout.tmp]) assert.equal(existsSync(folder), true, folder);
