@@ -1,8 +1,8 @@
 # Review
 
 One reader who did not build it, once per feature, after the last slice. It decides itself
-how to check; the prompt only says what to check against. There is no checklist to fill, no
-script and no second round.
+how to check; the prompt says what to check against and, for a capture, the shape of the
+comparison: an inventory of what the capture draws. There is no script and no second round.
 
 ## Send it
 
@@ -25,18 +25,29 @@ quoted below. <spec> The work is every commit after <base commit>, plus anything
 
 Not part of this work: <paths that were already modified or belong to another session, or none>.
 
-Check whether everything the request and the spec ask for was implemented, and implemented
-correctly. Decide yourself how to check it. At least:
-- read the request sentence by sentence against what was built, not only the plan;
-- for a screen, open the running app at each capture's size and compare each captured state with
-  its capture;
-- for each rule the spec names, read its test and say whether it would fail if the rule were wrong.
+Check whether what was built does what the request and the spec ask. Decide yourself how to
+check it. At least:
+- read the request, and each reply quoted in the plan's `## Answers`, sentence by sentence against
+  what was built, not only the criteria: a clause of a reply binds like the request;
+- for a screen, open the running app at each capture's size, bring it to each captured state, and
+  inventory the capture: one row per thing it draws - each text, control, icon, colour, border,
+  alignment, row height and spacing, and what fits in the window - marked `same` or `differs`,
+  with what the running screen shows instead. A difference the spec approves is noted, not
+  counted. Write the rows to the review, one table per capture;
+- read the code hardest where behavior goes wrong: undo and reversal, money and rounding, bounds,
+  the rules of the existing code the change must keep, and each `## Must never` row on every path.
+
+Look for behavior that is wrong, not for tests that are weak: do not grade the tests. A suspicion
+that money, stock or data is lost or misstated, that something is refused that should pass or let
+through that should be refused, or that a quoted reply is broken, gets one probe - a throwaway test
+or request, kept in a scratch directory outside the repository - with its input and what it returned. Probe nothing else. A
+suspicion no probe confirmed, a weak test and anything smaller is a note.
 
 Do not change the code, do not commit, and do not change the data the running app holds or anything
-outside the repository. To reach a state the data does not have, stub the response in the browser
-or use a throwaway copy of the database, and say which in the review. Write your verdict and each
-problem you find, with its evidence, to .agents/designs/features/<feature>/review.md, and reply with the
-same.
+outside the repository but that scratch directory. To reach a state the data does not have, stub the response in the browser
+or use a throwaway copy of the database, and say which in the review. Write to .agents/designs/features/<feature>/review.md, and reply with the same: your verdict; `## Findings`,
+each problem a probe confirmed, with the probe, and each `differs` row; `## Notes`, the rest, one
+line each.
 
 Environment
 - Stay in <the participating repositories>; do not change the workspace root.
@@ -54,15 +65,19 @@ report.
 
 ## Fix once
 
-Read `review.md`. Fix what you agree is wrong in one pass, under the same rules as the build. Then
-write the `**Fix pass:**` line - `done - <what it changed>`, or `done - no changes needed` - in the
-file that holds the `**Review:**` line. That line records that the pass happened, so an empty review
-closes too. Rerun only the tests and gates the fixes affect, and delete what the reviewer's browser
-left behind.
+Read `review.md`. Fix its `## Findings` in one pass, under the same rules as the build: the smallest
+change that makes the probe right, and the probe becomes a test in the repo. Notes are not fixed;
+the report lists them. Then write the `**Fix pass:**` line - `done - <what it changed>`, or
+`done - no changes needed` - in the file that holds the `**Review:**` line. That line records that
+the pass happened, so an empty review closes too. Rerun only the tests and gates the fixes affect,
+and delete what the reviewer's browser left behind and the probes' scratch directory.
 
-A finding where the screen departs from a binding capture is not yours to keep: the capture is the
-user's (rule 3). Fix it in this pass, or, when fixing it needs a decision - another layout, a
-change to a shared screen - ask the user; never leave it with a reason of your own. Any other
+A finding where the screen departs from a binding capture - every `differs` row of the
+inventory - is not yours to keep: the capture is the user's (rule 3). Fix it in this pass, or,
+when fixing it needs a decision - another layout, a change to a shared screen - ask the user;
+never leave it with a reason of your own. Before committing, open each fixed state at the
+capture's size and check its rows again yourself: a fix that moves one element often moves its
+neighbours. Any other
 finding that is a product decision goes to the user; one you disagree with stays, with your reason
 in the report. There is no second review unless the user asks for one. When a fix changes access, tenant isolation or
 stored data, say in the report that nobody independent has checked it.

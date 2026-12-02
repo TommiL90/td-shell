@@ -271,3 +271,18 @@ Supersedes the lane, checks/proofs/mutations, Full Lean closure and judge rules 
   at consensus. User: "mantener hasta 3 rondas pero depennde de la dificultad y/o ambiguedad de la tarea".
 - Verifier admission still accepts `Closure: Checks-only` and `Closure: Full Lean`, for projects that
   still define those lanes.
+
+## TLC 3.3 and code-reviewer (decided 2026-12-02)
+
+Supersedes the tlc version above and the four review lenses of the 2026-11-08 audit.
+
+- `tlc-spec-lean` follows upstream 3.3.0, without automatic commits (see its `UPSTREAM.md`).
+- `request.md` stays: the verbatim request and the only spec of a Lean brief. The plan's `## Answers`
+  holds replies verbatim, as upstream. User: "Mantener request.md (Recommended)".
+- The break round (third-party write or one-way door) is run by `jd-judge-a`; when the judges are owed
+  for a difficult or ambiguous plan, their review counts as the round. User: "jd-judge-a rompe; jueces
+  lo cubren (Recommended)".
+- `code-reviewer` replaces review-risk, review-readability, review-reliability and review-resilience:
+  one run on a bounded diff, parallel runs per focus axis on a complex one, beside repository domain
+  reviewers. A project agent with the same name shadows it, so projects name theirs otherwise
+  (Smartbase-node: `smartbase-code-reviewer`). User: "Renombrar el del proyecto (Recommended)".

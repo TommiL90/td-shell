@@ -22,10 +22,7 @@ const CODEMODE_AGENTS = [
 const REVIEW_ACTOR_AGENTS = [
 	"jd-judge-a.md",
 	"jd-judge-b.md",
-	"review-risk.md",
-	"review-reliability.md",
-	"review-resilience.md",
-	"review-readability.md",
+	"code-reviewer.md",
 	"review-refuter.md",
 ] as const;
 

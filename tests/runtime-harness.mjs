@@ -792,12 +792,12 @@ async function run() {
 			{ name: "gentle-ai-explore", tools: ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "codemode", "mcp__codegraph__codegraph_explore"] },
 			"isolated package installation must declare the explorer's local and direct web scope",
 		);
-		const installedRiskSource = await readFile(
-			join(globalAgentHome, "agents", "review-risk.md"),
+		const installedReviewerSource = await readFile(
+			join(globalAgentHome, "agents", "code-reviewer.md"),
 			"utf8",
 		);
-		assert.match(installedRiskSource, /requesting-code-review/);
-		assert.match(installedRiskSource, /R1 Risk/);
+		assert.match(installedReviewerSource, /requesting-code-review/);
+		assert.match(installedReviewerSource, /code-reviewer/);
 		const managedAssetsManifestPath = join(globalAgentHome, "gentle-ai", "managed-assets.json");
 		const managedAssetsManifest = JSON.parse(
 			await readFile(managedAssetsManifestPath, "utf8"),
@@ -881,7 +881,7 @@ async function run() {
 		const agentHome = join(fixture, "agent-home");
 		const representatives = {
 			delegation: "gentle-ai-worker.md",
-			review: "review-risk.md",
+			review: "code-reviewer.md",
 		};
 		try {
 			process.env.TOMIDEV_AGENT_HOME = agentHome;

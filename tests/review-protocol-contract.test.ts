@@ -5,15 +5,18 @@ import * as agentsConfig from "../lib/agents-config.ts";
 
 const url = (path: string) => new URL(`../${path}`, import.meta.url);
 const read = (path: string) => readFileSync(url(path), "utf8");
-const LENSES = ["review-risk", "review-readability", "review-reliability", "review-resilience"];
+const AXES = ["Risk", "Readability", "Reliability", "Resilience"];
+const RETIRED_LENS_FILES = ["review-risk.md", "review-readability.md", "review-reliability.md", "review-resilience.md"];
 const SKILL_TAGS = "delete | stdlib | native | reuse | yagni | shrink";
 
 // Instruction-delivery checks (S19), not evidence of model adherence.
-test("requesting-code-review states the review subject and selects lenses by consequence", () => {
+test("requesting-code-review states the review subject and selects focus axes by consequence", () => {
 	const skill = read("skills/requesting-code-review/SKILL.md");
 	assert.match(skill, /^## Review subject$/m);
 	assert.ok(skill.includes("`base..head`"));
-	assert.ok(skill.includes("A change that touches one concern pays for one lens"));
+	assert.ok(skill.includes("`code-reviewer`"));
+	assert.ok(skill.includes("A change that touches one concern pays for one focus axis"));
+	assert.ok(skill.includes("two or more `code-reviewer` instances in parallel"));
 	assert.ok(skill.includes("Lenses reason:"));
 	assert.ok(skill.includes("never as a regression"));
 });
@@ -44,17 +47,25 @@ test("a lens that could not review is reported as not reviewed, never as ready",
 	assert.ok(skill.includes("never counts as `Ready: Yes`"));
 });
 
-test("every lens agent reports in the skill's format and tags", () => {
-	for (const lens of LENSES) {
-		const agent = read(`assets/agents/${lens}.md`);
-		assert.ok(agent.includes("**Cause**: introduced | pre-existing | unknown"), lens);
-		assert.ok(agent.includes("**Evidence**: deterministic | inferential"), lens);
-		assert.match(agent, /^### Follow-ups$/m, lens);
-		assert.ok(agent.includes(`**Tags**: [none | ${SKILL_TAGS}]`), lens);
-		assert.ok(agent.includes("**Inspected**:"), lens);
-		assert.ok(agent.includes("not reviewed"), lens);
-		assert.doesNotMatch(agent, /unnecessary-abstraction|premature-generalization/, lens);
+test("consolidated code-reviewer replaces the four lens agents and reports in the skill's format and tags", () => {
+	for (const retired of RETIRED_LENS_FILES) {
+		assert.equal(existsSync(url(`assets/agents/${retired}`)), false, `${retired} should be retired`);
 	}
+	assert.ok(existsSync(url("assets/agents/code-reviewer.md")));
+	const agent = read("assets/agents/code-reviewer.md");
+	const frontmatter = agent.slice(0, agent.indexOf("\n---", 4));
+	assert.match(frontmatter, /^name: code-reviewer$/m);
+	assert.doesNotMatch(frontmatter, /^\s+- (?:edit|write|codemode)$/m);
+	for (const axis of AXES) {
+		assert.match(agent, new RegExp(`^### ${axis}`, "m"), `missing axis ${axis}`);
+	}
+	assert.ok(agent.includes("**Cause**: introduced | pre-existing | unknown"));
+	assert.ok(agent.includes("**Evidence**: deterministic | inferential"));
+	assert.match(agent, /^### Follow-ups$/m);
+	assert.ok(agent.includes(`**Tags**: [none | ${SKILL_TAGS}]`));
+	assert.ok(agent.includes("**Inspected**:"));
+	assert.ok(agent.includes("not reviewed"));
+	assert.doesNotMatch(agent, /unnecessary-abstraction|premature-generalization/);
 });
 
 test("review-refuter is a packaged read-only agent that only judges supplied findings", () => {

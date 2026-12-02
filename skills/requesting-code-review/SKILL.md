@@ -32,14 +32,18 @@ Own defects, regressions, security risks, maintainability issues, and unnecessar
 
 ## Specialist Review Lenses
 
-The orchestrator selects lenses by consequence, not by file names or counts. A change that touches one concern pays for one lens:
+- **Review mode selection.** Use **`code-reviewer`** (plus any repository-defined domain reviewers, e.g., `prisma-sql-reviewer`, `tenant-security-reviewer`) as fresh read-only reviewers. Child subagents cannot spawn sub-subagents, so the orchestrator adapts dispatch to complexity:
+  - **Bounded diff** (touches one or two concerns): dispatch **one `code-reviewer`** naming only the applicable focus axes. A change that touches one concern pays for one focus axis.
+  - **Complex or high-risk diff** (multi-surface, cross-module, or several active axes): dispatch **two or more `code-reviewer` instances in parallel**, each scoped to a distinct subset of focus axes (for example, Risk + Resilience and Reliability + Readability), alongside any applicable domain reviewers.
 
-- **review-risk** when a mistake could expose, lose, or irreversibly change something: stored data, credentials, permissions, tenant boundaries, guards, or contracts others consume.
-- **review-resilience** when it changes behavior under failure: errors, retries, timeouts, partial writes, load, or degradation paths.
-- **review-readability** when it changes what others read or depend on: public APIs, messages, documentation, code structure, `clean-code` guard clauses and shallow control flow.
-- **review-reliability** when it changes logic or observable behavior that tests should pin: error handling, resource lifecycle, async ordering, state synchronization.
+The orchestrator selects focus axes by consequence, not by file names or counts:
 
-Give one `Lenses reason:` line naming what was touched and how. Requirement compliance is the verifier's job; never pick a lens to re-check specs.
+- **Risk** when a mistake could expose, lose, or irreversibly change something: stored data, credentials, permissions, tenant boundaries, guards, or contracts others consume.
+- **Resilience** when it changes behavior under failure: errors, retries, timeouts, partial writes, load, or degradation paths.
+- **Readability** when it changes what others read or depend on: public APIs, messages, documentation, code structure, `clean-code` guard clauses and shallow control flow.
+- **Reliability** when it changes logic or observable behavior that tests should pin: error handling, resource lifecycle, async ordering, state synchronization.
+
+Give one `Lenses reason:` line naming what was touched, how, and whether `code-reviewer` ran single-pass or split across axes. Requirement compliance is the verifier's job; never pick an axis to re-check specs.
 
 ## Simplification Review
 

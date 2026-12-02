@@ -827,16 +827,16 @@ The names are short because Unix socket paths created under `TMPDIR` are limited
 
 ### Review in Tomidev Shell
 
-`requesting-code-review` is separate from the one Lean review. It runs on request. It may also run on its own, when the risk justifies it, as a Lean feature closes, before a merge, or after a complex, risky correction. Where a project makes it manual, it is only suggested. The report always says `Code review: run`, with the reviewed range and verdict, or `Code review: not run`, with the reason, so you do not repeat it by hand. An unchanged diff is never reviewed twice. The orchestrator selects independent read-only lenses for the touched surface:
+`requesting-code-review` is separate from the one Lean review. It runs on request. It may also run on its own, when the risk justifies it, as a Lean feature closes, before a merge, or after a complex, risky correction. Where a project makes it manual, it is only suggested. The report always says `Code review: run`, with the reviewed range and verdict, or `Code review: not run`, with the reason, so you do not repeat it by hand. An unchanged diff is never reviewed twice. The orchestrator dispatches the independent read-only **`code-reviewer`** agent — once for bounded diffs, or in parallel instances scoped per focus axis on complex changes — alongside any repository domain reviewers:
 
-| Lens | Focus |
+| Axis | Focus |
 | --- | --- |
-| `review-risk` | Security, authorization, data loss, regression risk |
-| `review-readability` | Naming, structure, cognitive load, simplification |
-| `review-reliability` | Correctness, errors, resource lifecycle, concurrency |
-| `review-resilience` | Timeouts, dependency failures, degradation, recovery |
+| `Risk` | Security, authorization, data loss, regression risk |
+| `Readability` | Naming, structure, cognitive load, simplification |
+| `Reliability` | Correctness, errors, resource lifecycle, concurrency |
+| `Resilience` | Timeouts, dependency failures, degradation, recovery |
 
-Lenses are selected by consequence, one lens per touched concern, with one written reason.
+Focus axes are selected by consequence, with one written reason (`Lenses reason:`), paying only for touched concerns.
 
 Findings use Critical/Important/Minor with file:line, mechanism, impact, fix, simplification tags, and a Ready verdict, as the `requesting-code-review` skill defines. Critical and Important findings also declare a cause (`introduced`, `pre-existing`, `unknown`) and an evidence class (`deterministic`, `inferential`): only introduced findings count toward the verdict, and pre-existing ones are listed as follow-ups that never block. Reviewers do not edit.
 

@@ -63,7 +63,13 @@ const V014_MANAGED_ASSETS = join(
 // review-refuter.md is packaged again as the code-review refuter; only
 // review-validator.md stays retired.
 const MANAGED_EXEMPLAR_TOOLS = ["read", "grep", "find", "codegraph", "web_enable", "web_search", "source_check", "fetch_content", "get_search_content", "codemode", "mcp__codegraph__codegraph_explore"];
-const RETIRED_ADVERSARIAL_AGENTS = ["review-validator.md"];
+const RETIRED_ADVERSARIAL_AGENTS = [
+	"review-validator.md",
+	"review-risk.md",
+	"review-readability.md",
+	"review-reliability.md",
+	"review-resilience.md",
+];
 
 interface ManagedAssetsManifest {
 	schemaVersion: number;
@@ -234,7 +240,7 @@ test("package verification excludes the retired init extension while retaining O
 	assert.equal(existsSync(join(PACKAGE_ROOT, "extensions", "sdd-init.ts")), false);
 	assert.doesNotMatch(verifier, /^\s*"extensions\/sdd-init\.ts",?$/m);
 	assert.match(verifier, /existsSync\(join\(root, "extensions\/sdd-init\.ts"\)\)/);
-	for (const resource of ["extensions/gentle-ai.ts", "extensions/skill-registry.ts", "assets/orchestrator.md", "assets/orchestrator-delegation.md", "assets/orchestrator-delegation-reference.md", "assets/agents/gentle-ai-worker.md", "assets/agents/review-risk.md"]) {
+	for (const resource of ["extensions/gentle-ai.ts", "extensions/skill-registry.ts", "assets/orchestrator.md", "assets/orchestrator-delegation.md", "assets/orchestrator-delegation-reference.md", "assets/agents/gentle-ai-worker.md", "assets/agents/code-reviewer.md"]) {
 		assert.ok(verifier.includes(`"${resource}"`), `${resource} must remain required`);
 	}
 });
@@ -919,9 +925,8 @@ const EXPECTED_OWNER_ASSETS: Record<PackageAssetOwner, readonly string[]> = {
 		"gentle-ai/support/strict-tdd.md", "gentle-ai/support/strict-tdd-verify.md",
 	],
 	review: [
-		"agents/jd-judge-a.md", "agents/jd-judge-b.md",
-		"agents/review-readability.md", "agents/review-refuter.md", "agents/review-reliability.md",
-		"agents/review-resilience.md", "agents/review-risk.md",
+		"agents/code-reviewer.md", "agents/jd-judge-a.md", "agents/jd-judge-b.md",
+		"agents/review-refuter.md",
 	],
 };
 
@@ -961,10 +966,10 @@ test("all-assets installation covers every retained packaged file with explicit 
 		assert.equal(getPackageAssetOwner(key), undefined, "unknown assets must not default to SDD");
 	}
 	withIsolatedAssetHome((agentHome) => {
-		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 10, chains: 0, support: 2, skipped: 0 });
+		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 7, chains: 0, support: 2, skipped: 0 });
 		assert.deepEqual(Object.keys(installedAssetManifest(agentHome).assets).sort(), packaged);
-		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 0, chains: 0, support: 0, skipped: 12 });
-		assert.deepEqual(installPackageAssets(agentHome, true), { agents: 10, chains: 0, support: 2, skipped: 0 });
+		assert.deepEqual(installPackageAssets(agentHome, false), { agents: 0, chains: 0, support: 0, skipped: 9 });
+		assert.deepEqual(installPackageAssets(agentHome, true), { agents: 7, chains: 0, support: 2, skipped: 0 });
 	});
 });
 
@@ -973,7 +978,7 @@ test("selective refresh preserves unselected ownership and selected user changes
 		installPackageAssets(agentHome, false);
 		const manifest = installedAssetManifest(agentHome);
 		const selectedUserKey = "agents/gentle-ai-explore.md";
-		const unselectedUserKey = "agents/review-risk.md";
+		const unselectedUserKey = "agents/jd-judge-a.md";
 		for (const key of [selectedUserKey, unselectedUserKey, "agents/custom.md"]) {
 			writeFileSync(join(agentHome, key), "User-authored instructions\n");
 		}
@@ -990,7 +995,7 @@ test("selective refresh preserves unselected ownership and selected user changes
 	});
 });
 
-test("selective review migration adopts only untouched legacy copies and preserves routing", () => {
+test("selective review migration retires untouched legacy lens copies and preserves edited ones", () => {
 	for (const edited of [false, true]) {
 		withIsolatedAssetHome((agentHome) => {
 			mkdirSync(join(agentHome, "agents"));
@@ -1002,18 +1007,16 @@ test("selective review migration adopts only untouched legacy copies and preserv
 			installPackageAssets(agentHome, true, ["delegation"]);
 			assert.equal(readFileSync(target, "utf8"), legacy);
 			assert.equal(installedAssetManifest(agentHome).assets["agents/review-risk.md"], undefined);
-			const result = installPackageAssets(agentHome, true, ["review"]);
-			const actual = readFileSync(target, "utf8");
+			installPackageAssets(agentHome, true, ["review"]);
 			const manifest = installedAssetManifest(agentHome);
-			assert.equal(result.skipped, edited ? 1 : 0);
 			if (edited) {
-				assert.equal(actual, legacy);
+				assert.equal(readFileSync(target, "utf8"), legacy);
 				assert.equal(manifest.assets["agents/review-risk.md"], undefined);
 			} else {
-				assert.notEqual(actual, legacy);
-				assert.match(actual, /model: custom\/model\nthinking: high/);
-				assert.equal(manifest.assets["agents/review-risk.md"], sha256(actual));
+				assert.equal(existsSync(target), false, "untouched legacy lens copies must retire");
+				assert.equal(manifest.assets["agents/review-risk.md"], undefined);
 			}
+			assert.equal(existsSync(join(agentHome, "agents", "code-reviewer.md")), true);
 			assert.equal(existsSync(join(agentHome, "agents", "sdd-apply.md")), false);
 			assert.equal(existsSync(join(agentHome, "gentle-ai", "support", "strict-tdd.md")), true);
 		});
@@ -1217,11 +1220,12 @@ test("v0.14 ownership evidence is bundled and matches the self-contained bounded
 	);
 });
 
-test("first forced sync migrates untouched v0.13 assets, preserves routing, and owns new assets", () => {
+test("first forced sync retires untouched v0.13 lens assets and owns new assets", () => {
 	const temporaryAgentHome = mkdtempSync(join(tmpdir(), "gentle-pi-v013-upgrade-"));
 	const previousAgentHome = process.env.TOMIDEV_AGENT_HOME;
 	const installedReviewRisk = join(temporaryAgentHome, "agents", REVIEW_RISK_FILE);
 	const installedExemplar = join(temporaryAgentHome, "agents", MANAGED_EXEMPLAR_FILE);
+	const installedReviewer = join(temporaryAgentHome, "agents", "code-reviewer.md");
 	const managedAssetsManifest = join(
 		temporaryAgentHome,
 		"gentle-ai",
@@ -1241,50 +1245,30 @@ test("first forced sync migrates untouched v0.13 assets, preserves routing, and 
 
 		installPackageAssets(PACKAGE_ROOT, true);
 
-		const migrated = readFileSync(installedReviewRisk, "utf8");
-		const currentPackageSource = readFileSync(
-			join(PACKAGE_ROOT, "assets", "agents", REVIEW_RISK_FILE),
-			"utf8",
-		);
-		assert.notEqual(migrated, routedLegacySource, "the stale v0.13 review contract must refresh");
-		assert.match(migrated, /^model: private\/legacy-model$/m);
-		assert.match(migrated, /^thinking: xhigh$/m);
-		assert.equal(
-			migrated.replace(/^model: .*\n|^thinking: .*\n/gm, ""),
-			currentPackageSource,
-			"migration must update the package body without losing user routing",
-		);
+		assert.equal(existsSync(installedReviewRisk), false, "untouched v0.13 lens copies must retire");
 		assert.equal(
 			readFileSync(installedExemplar, "utf8"),
 			readFileSync(join(PACKAGE_ROOT, "assets", "agents", MANAGED_EXEMPLAR_FILE), "utf8"),
 			"an asset missing from v0.13 must install normally",
 		);
+		assert.equal(
+			readFileSync(installedReviewer, "utf8"),
+			readFileSync(join(PACKAGE_ROOT, "assets", "agents", "code-reviewer.md"), "utf8"),
+			"consolidated code-reviewer must install normally",
+		);
 
 		const manifest = JSON.parse(
 			readFileSync(managedAssetsManifest, "utf8"),
 		) as ManagedAssetsManifest;
-		assert.equal(manifest.assets[`agents/${REVIEW_RISK_FILE}`], sha256(migrated));
+		assert.equal(manifest.assets[`agents/${REVIEW_RISK_FILE}`], undefined);
 		assert.equal(
 			manifest.assets[`agents/${MANAGED_EXEMPLAR_FILE}`],
 			sha256(readFileSync(installedExemplar, "utf8")),
 		);
-
-		const userEditedMigration = migrated.replace(
-			"You are **R1 Risk**, a read-only specialized code reviewer for Tomidev Shell.",
-			"You are **R1 Risk**, a read-only specialized code reviewer for Tomidev Shell with a user-authored note.",
+		assert.equal(
+			manifest.assets["agents/code-reviewer.md"],
+			sha256(readFileSync(installedReviewer, "utf8")),
 		);
-		assert.notEqual(userEditedMigration, migrated, "the fixture must exercise post-migration drift");
-		writeFileSync(installedReviewRisk, userEditedMigration);
-		installPackageAssets(PACKAGE_ROOT, true);
-		assert.deepEqual(
-			readFileSync(installedReviewRisk),
-			Buffer.from(userEditedMigration),
-			"exact full-content ownership must protect edits made after migration",
-		);
-		const postEditManifest = JSON.parse(
-			readFileSync(managedAssetsManifest, "utf8"),
-		) as ManagedAssetsManifest;
-		assert.equal(postEditManifest.assets[`agents/${REVIEW_RISK_FILE}`], undefined);
 	} finally {
 		if (previousAgentHome === undefined) {
 			delete process.env.TOMIDEV_AGENT_HOME;
@@ -1295,7 +1279,7 @@ test("first forced sync migrates untouched v0.13 assets, preserves routing, and 
 	}
 });
 
-test("first forced sync migrates untouched v0.14 review contracts and preserves routing", () => {
+test("first forced sync retires untouched v0.14 review lens contracts", () => {
 	const temporaryAgentHome = mkdtempSync(join(tmpdir(), "gentle-pi-v014-upgrade-"));
 	const previousAgentHome = process.env.TOMIDEV_AGENT_HOME;
 	const installedReviewRisk = join(temporaryAgentHome, "agents", REVIEW_RISK_FILE);
@@ -1312,20 +1296,8 @@ test("first forced sync migrates untouched v0.14 review contracts and preserves 
 
 		installPackageAssets(PACKAGE_ROOT, true);
 
-		const migrated = readFileSync(installedReviewRisk, "utf8");
-		assert.notEqual(migrated, routedLegacySource);
-		assert.match(migrated, /^model: private\/v014-model$/m);
-		assert.match(migrated, /^thinking: high$/m);
-		assert.match(migrated, /requesting-code-review/);
-		assert.doesNotMatch(migrated, /Full 4R runs at most two complete sweeps per lens/);
-		const currentPackageSource = readFileSync(
-			join(PACKAGE_ROOT, "assets", "agents", REVIEW_RISK_FILE),
-			"utf8",
-		);
-		assert.equal(
-			migrated.replace(/^model: .*\n|^thinking: .*\n/gm, ""),
-			currentPackageSource,
-		);
+		assert.equal(existsSync(installedReviewRisk), false, "untouched v0.14 lens copies must retire");
+		assert.equal(existsSync(join(temporaryAgentHome, "agents", "code-reviewer.md")), true);
 	} finally {
 		if (previousAgentHome === undefined) delete process.env.TOMIDEV_AGENT_HOME;
 		else process.env.TOMIDEV_AGENT_HOME = previousAgentHome;
@@ -1996,7 +1968,7 @@ test("consensus skill contract has metadata version 1.0", () => {
 test("technical reference documents Tomidev code review, consensus and independent verification", () => {
 	for (const path of ["README.md", "docs/readme-reference.md"]) {
 		const reference = readFileSync(join(PACKAGE_ROOT, path), "utf8");
-		for (const clause of ["requesting-code-review", "Code review: run", "Code review: not run", "review-risk", "review-readability", "review-reliability", "review-resilience", "blind judges", "3 rounds", "Lean plan", "gentle-ai-verify", "INCOMPLETE"]) {
+		for (const clause of ["requesting-code-review", "Code review: run", "Code review: not run", "code-reviewer", "Risk", "Readability", "Reliability", "Resilience", "blind judges", "3 rounds", "Lean plan", "gentle-ai-verify", "INCOMPLETE"]) {
 			assert.ok(reference.includes(clause), `${path} missing review clause: ${clause}`);
 		}
 		assert.doesNotMatch(reference, /gentle_review|\bRDD\b|Judgment Day/);

@@ -31,6 +31,7 @@ const ASSET_OWNER_BY_KEY = Object.freeze({
 	"agents/gentle-ai-worker.md": "delegation",
 	"agents/jd-judge-a.md": "review",
 	"agents/jd-judge-b.md": "review",
+	"agents/code-reviewer.md": "review",
 	"agents/review-readability.md": "review",
 	"agents/review-reliability.md": "review",
 	"agents/review-resilience.md": "review",
@@ -560,6 +561,10 @@ const RETIRED_MANAGED_ASSETS = Object.freeze([
 	"chains/sdd-verify.chain.md",
 	"gentle-ai/support/sdd-status-contract.md",
 	"agents/review-validator.md",
+	"agents/review-readability.md",
+	"agents/review-reliability.md",
+	"agents/review-resilience.md",
+	"agents/review-risk.md",
 ]);
 
 function removeRetiredManagedAssets(

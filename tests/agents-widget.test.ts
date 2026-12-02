@@ -424,6 +424,7 @@ test("renderAgentsCard in the float style is a float panel two rows taller than 
 
 test("reviewer kinds stay distinct in normal and narrow Agents sections without changing task IDs", () => {
 	const reviewers = [
+		["code-reviewer", "Reviewer", "Reviewer"],
 		["review-risk", "Risk", "Risk"],
 		["review-readability", "Readability", "Readabili…"],
 		["review-reliability", "Reliability", "Reliabili…"],

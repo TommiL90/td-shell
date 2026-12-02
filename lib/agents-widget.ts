@@ -361,6 +361,7 @@ const SECTION_ORDER: TaskStatus[] = [TASK_STATUS.WAITING, TASK_STATUS.RUNNING, T
 const SECTION_TEXT_ROLE: Partial<Record<TaskStatus, string>> = { [TASK_STATUS.WAITING]: "warning", [TASK_STATUS.QUEUED]: "muted", [TASK_STATUS.FAILED]: "error", [TASK_STATUS.TIMED_OUT]: "error" };
 
 const REVIEWER_LABELS: Readonly<Record<string, string>> = {
+	"code-reviewer": "Reviewer",
 	"review-risk": "Risk",
 	"review-readability": "Readability",
 	"review-reliability": "Reliability",

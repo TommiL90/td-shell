@@ -559,11 +559,12 @@ test("runtime guidance keeps review policy out of the static orchestrator and te
 
 	for (const file of staticReferences) {
 		const content = readFileSync(file, "utf8");
-		assert.match(content, /Review Lens Selection|review lens/);
-		assert.match(content, /review-risk/);
-		assert.match(content, /review-reliability/);
-		assert.match(content, /review-resilience/);
-		assert.match(content, /review-readability/);
+		assert.match(content, /requesting-code-review/);
+		assert.match(content, /code-reviewer/);
+		assert.match(content, /\bRisk\b/);
+		assert.match(content, /\bReliability\b/);
+		assert.match(content, /\bResilience\b/);
+		assert.match(content, /\bReadability\b/);
 		for (const forbidden of forbiddenGenericRoutes) {
 			assert.doesNotMatch(content, forbidden, `${file} must not route to generic reviewer`);
 		}
@@ -573,7 +574,7 @@ test("runtime guidance keeps review policy out of the static orchestrator and te
 		+ readDelegationDetail();
 	assert.match(orchestrator, /# Tomidev Shell Orchestrator/);
 	assert.doesNotMatch(orchestrator, /injects the mirrored provider-bundle review execution contract/);
-	for (const lifecycleMarker of ["review-risk", "review-reliability", "review-resilience", "review-readability", "Authority-First Terminal Procedure", "reconcile-terminal-mirrors"]) {
+	for (const lifecycleMarker of ["code-reviewer", "review-risk", "review-reliability", "review-resilience", "review-readability", "Authority-First Terminal Procedure", "reconcile-terminal-mirrors"]) {
 		assert.doesNotMatch(orchestrator, new RegExp(lifecycleMarker), `static orchestrator must not mirror ${lifecycleMarker}`);
 	}
 });

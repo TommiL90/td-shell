@@ -27,6 +27,7 @@ const DELEGATED_PHASES: Readonly<Record<string, OddPhase>> = {
 	"gentle-ai-explore": "exploring",
 	"jd-judge-a": "checking",
 	"jd-judge-b": "checking",
+	"code-reviewer": "checking",
 	"review-risk": "checking",
 	"review-readability": "checking",
 	"review-reliability": "checking",
