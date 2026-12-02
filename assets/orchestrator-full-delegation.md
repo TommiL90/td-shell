@@ -12,7 +12,7 @@ Authorize, explore for routing, decide, ask, track, verify, report. Commits are 
 
 ## Project integration
 
-Project workflow and tracking are the authority. Do not create duplicate artifacts or force Engram alongside project tracking. These sizing/lane rules are fallback defaults for undefined aspects. Builtin judges review that same project plan before execution only when it is difficult or ambiguous; explicit incompatible rules require reconciliation, not a second workflow. Trivial work needs no new plan. Full delegation changes who writes, not the project's formats, acceptance or delivery gates; all runtime safety still applies.
+Project workflow and tracking are the authority. Do not create duplicate artifacts or force Engram alongside project tracking. These sizing/lane rules are fallback defaults for undefined aspects. Builtin judges review that same project plan before execution only when it is difficult or ambiguous, and a third-party write or one-way door owes `tlc-spec-lean`'s break round; explicit incompatible rules require reconciliation, not a second workflow. Trivial work needs no new plan. Full delegation changes who writes, not the project's formats, acceptance or delivery gates; all runtime safety still applies.
 
 ## Task Size
 

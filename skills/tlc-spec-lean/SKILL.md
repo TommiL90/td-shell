@@ -76,8 +76,11 @@ These hold even if no reference file is read.
    reports critical and high findings only; nothing critical is a valid answer. One round, before the
    questions, and never a second. Where the host has `jd-judge-a`, it is the fresh sub-agent; when
    the host's judges are owed for a difficult or ambiguous plan, their review carries this prompt's
-   focus and counts as the round, so it never runs twice. It goes on the plan's `**Break the plan:**`
-   line. It does not replace the review after the build.
+   focus and counts as the round, so it never runs twice: record it as round 1, however many passes
+   the judges took (`round 1 - judges, <n> passes to consensus - critical: <n> - ...`). It goes on
+   the plan's `**Break the plan:**` line. It does not replace the review after the build. Order:
+   the product decisions that shape the plan are asked first; then this round runs, judges or not;
+   what it leaves open is asked with the plan when it is presented.
 
 ## Artifacts
 

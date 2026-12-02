@@ -542,6 +542,9 @@ NEGATIVE_CONTROLS = [
     ("validate_plan", "a lettered criterion cited by Must never is accepted",
      {"plan.md": lambda s: s.replace("7. IF a delivery carries no valid provider signature", "6a. IF a delivery carries no valid provider signature")
                            .replace("`Webhooks::Ingest` | 7 |", "`Webhooks::Ingest` | 6a |")}),
+    ("validate_plan", "the judges' review recorded as the one break round is accepted",
+     {"plan.md": lambda s: s.replace('**Break the plan:** round 1 - critical: 1 - a replay racing the first delivery suspends twice; the unique index became door 2\n',
+                                     "**Break the plan:** round 1 - judges, 2 passes to consensus - critical: 1 - a replay racing the first delivery suspends twice; the unique index became door 2\n")}),
     ("validate_plan", "not owed is accepted when Landing has no door",
      {"plan.md": lambda s: re.sub(r"## Landing\n.*?\n## Criteria", "## Landing\n\nNone - fixture with no door\n\n## Criteria", s, flags=re.S)
                            .replace('**Break the plan:** round 1 - critical: 1 - a replay racing the first delivery suspends twice; the unique index became door 2\n', "**Break the plan:** not owed - no third-party write and no door\n")}),

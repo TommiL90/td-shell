@@ -271,7 +271,9 @@ The author cannot see the gap it left, and a reader who finds it after approval 
 a fresh sub-agent - never yourself, never one from an earlier round - with the prompt below, filled
 in and with nothing of your own added. Where the host has `jd-judge-a`, it is that sub-agent. When
 the host's judges are owed for a difficult or ambiguous plan, give them this prompt's focus: their
-review counts as the round, and the round never runs twice.
+review counts as the round, and the round never runs twice. Record it as round 1, however many
+passes they took to reach consensus:
+`**Break the plan:** round 1 - judges, 2 passes to consensus - critical: 1 - <what changed>`.
 
 ```
 Try to BREAK a feature plan before it is built. Someone else wrote it for <repository path>
@@ -310,7 +312,9 @@ returns:
 `**Break the plan:** round 1 - critical: 2 - <one line each, and what changed>`
 
 One round, before the questions are asked, and no second: what it leaves open goes to the user as
-a question with the others. With no third-party write and no door, the line reads
+a question with the others. When this round and the host's judges meet, the order is the same: the
+product decisions that shape the plan are asked first, then the round runs once, and what it leaves
+open is asked with the plan when it is presented. With no third-party write and no door, the line reads
 `not owed - <why>`. This is not the review: that still runs after the build ([review.md](review.md)).
 
 ## Template: `.agents/designs/features/<feature>/plan.md`

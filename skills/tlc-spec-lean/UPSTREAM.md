@@ -20,4 +20,7 @@ reapply only these:
    `## Answers` holds the replies verbatim, as upstream.
 6. The break round's runner: `jd-judge-a` where the host has it. When the host's judges are owed for
    a difficult or ambiguous plan, their review carries the break prompt's focus and counts as the
-   round, so it never runs twice.
+   round, so it never runs twice. It is recorded as round 1, its passes counted as passes, so
+   `validate_plan.py` still sees one round. Order with the judges: the product decisions that shape
+   the plan are asked first (the judges review a settled plan), then the one round, and what it
+   leaves open is asked with the plan when it is presented.

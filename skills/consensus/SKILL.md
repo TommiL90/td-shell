@@ -14,7 +14,7 @@ Independent critique of a difficult or ambiguous plan before execution.
 ## Scope and Applicability
 
 - Use it only when a plan is difficult or ambiguous (several defensible answers, or subtle interactions that make a design mistake likely). Say why in one line. Size alone never counts, and a clear plan gets no judges.
-- Ask the user's open decisions first. Then judges review the same project plan before execution and before the user approves it, even when the project does not define plan judges. Use project-owned formats, paths and acceptance IDs; incorporate accepted findings there, not in duplicate builtin artifacts.
+- Ask the user's open decisions first. Then judges review the same project plan before execution and before the user approves it, even when the project does not define plan judges. When `tlc-spec-lean` owes its break round (a third-party write or a one-way door), the judges' review carries the break focus and counts as that one round; what it leaves open is asked with the plan when it is presented. Use project-owned formats, paths and acceptance IDs; incorporate accepted findings there, not in duplicate builtin artifacts.
 - Project workflow and delivery remain authoritative. Respect explicit incompatible procedures; ask only about unresolved conflicts. Compatible project reviewers can fulfill the judge roles; keep independent critiques and orchestrator adjudication.
 - Routing defaults fill undefined aspects and gaps: only **Lean plan** can use it; Direct and Lean brief never do. Judges review a diff only when the user asks.
 - Trivial/direct work needs no new plan or judge loop. Do not invent a plan solely to invoke judges.
