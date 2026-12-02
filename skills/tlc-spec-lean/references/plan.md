@@ -311,7 +311,7 @@ returns:
 
 `**Break the plan:** round 1 - critical: 2 - <one line each, and what changed>`
 
-One round, before the questions are asked, and no second: what it leaves open goes to the user as
+One round, before the final questions are asked, and no second: what it leaves open goes to the user as
 a question with the others. When this round and the host's judges meet, the order is the same: the
 product decisions that shape the plan are asked first, then the round runs once, and what it leaves
 open is asked with the plan when it is presented. With no third-party write and no door, the line reads

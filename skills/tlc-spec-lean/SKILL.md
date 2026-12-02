@@ -74,7 +74,7 @@ These hold even if no reference file is read.
 8. **A plan with a third-party write or a one-way door is broken before it is presented.** A fresh
    sub-agent gets the request, the plan and the fixed prompt in [plan.md](references/plan.md), and
    reports critical and high findings only; nothing critical is a valid answer. One round, before the
-   questions, and never a second. Where the host has `jd-judge-a`, it is the fresh sub-agent; when
+   final questions, and never a second. Where the host has `jd-judge-a`, it is the fresh sub-agent; when
    the host's judges are owed for a difficult or ambiguous plan, their review carries this prompt's
    focus and counts as the round, so it never runs twice: record it as round 1, however many passes
    the judges took (`round 1 - judges, <n> passes to consensus - critical: <n> - ...`). It goes on

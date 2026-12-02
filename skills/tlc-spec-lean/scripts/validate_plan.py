@@ -684,7 +684,7 @@ def check_break(raw, landing_has_doors):
     if not rounds:
         return ["`**Break the plan:**` names no round - write `round 1 - critical: <n> - <what changed>`"]
     if len(rounds) > 1:
-        return [f"`**Break the plan:**` records {len(rounds)} rounds - there is one, before the questions; "
+        return [f"`**Break the plan:**` records {len(rounds)} rounds - there is one, before the final questions; "
                 "what it leaves open goes to the user as a question"]
     for i, r in enumerate(rounds):
         seg = line[r.start(): rounds[i + 1].start() if i + 1 < len(rounds) else len(line)]
